@@ -15,6 +15,7 @@ fetch(API,{
 .then(rows=>{
  const content=rows?.[0]?.content||{};
  const html=content.pageHtml;
+  if(!html) throw Error("Supabase لم يرجع أحدث محتوى الصفحة");
 
  if(html){
   const d=new DOMParser().parseFromString(
@@ -55,8 +56,8 @@ fetch(API,{
   }
 
  }
+ document.getElementById("nv-loader")?.remove();
 })
-.catch(e=>console.warn("NEVORIA page builder fallback:",e))
-.finally(()=>document.getElementById("nv-loader")?.remove());
+.catch(e=>console.warn("NEVORIA page builder fallback:",e));
 
 })();
