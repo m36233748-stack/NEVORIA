@@ -51,6 +51,12 @@ textarea{min-height:75px;resize:vertical}.status{margin-top:9px;color:#a9e5ff;fo
 <label>المسافة الخارجية</label><input id="margin" placeholder="مثلاً 12px">
 <label>رابط العنصر</label><input id="href" placeholder="https://...">
 <label>رابط الصورة</label><input id="src" placeholder="رابط الصورة">
+<img id="imagePreview" alt="معاينة الصورة" style="display:none;width:100%;max-height:180px;object-fit:contain;margin-top:10px;border:1px solid #365873;border-radius:7px">
+<hr style="border-color:#25445d;margin:20px 0">
+<h3>❄ تعديل نصوص الموسيقى</h3>
+<label>عنوان قسم الموسيقى</label><input id="musicTitle" placeholder="موسيقى نيفوريا">
+<label>اسم المقطع الموسيقي</label><input id="musicTrack" placeholder="اسم المقطع">
+<label>وصف الموسيقى</label><input id="musicDescription" placeholder="وصف المقطع">
 <div class="tools" style="margin-top:15px">
 <button id="duplicate">تكرار</button><button id="up">↑ للأعلى</button><button id="down">↓ للأسفل</button><button id="delete">حذف العنصر</button>
 </div>
@@ -85,8 +91,19 @@ function toHex(c){
  let m=c.match(/\d+/g);if(!m||m.length<3)return "#000000";
  return "#"+m.slice(0,3).map(x=>Number(x).toString(16).padStart(2,"0")).join("");
 }
+function loadMusicFields(){
+ const d=getDoc();if(!d)return;
+ $("musicTitle").value=d.querySelector("#music h2")?.textContent||"";
+ $("musicTrack").value=d.querySelector("#music .sub")?.textContent||"";
+ $("musicDescription").value=d.querySelector("#music .music-box > p")?.textContent||"";
+}
+function setMusicText(selector,value){
+ const d=getDoc();const el=d?.querySelector(selector);
+ if(el)el.textContent=value;
+}
 function bind(){
  frameDoc=getDoc();if(!frameDoc)return;
+ loadMusicFields();
  frameDoc.addEventListener("click",e=>{
   if(e.target.closest("#music"))return;
   e.preventDefault();e.stopPropagation();
@@ -104,7 +121,23 @@ $("align").onchange=e=>change(el=>el.style.textAlign=e.target.value);
 $("padding").oninput=e=>change(el=>el.style.padding=e.target.value);
 $("margin").oninput=e=>change(el=>el.style.margin=e.target.value);
 $("href").onchange=e=>change(el=>{if(el.tagName==="A")el.href=e.target.value;else if(e.target.value){el.style.cursor="pointer";el.dataset.nvHref=e.target.value;}});
-$("src").onchange=e=>change(el=>{if(el.tagName==="IMG")el.src=e.target.value;});
+$("src").oninput=e=>{
+ const value=e.target.value.trim();
+ const preview=$("imagePreview");
+ if(value){
+  preview.src=value;
+  preview.style.display="block";
+ }else{
+  preview.removeAttribute("src");
+  preview.style.display="none";
+ }
+ if(selected?.tagName==="IMG" && value)selected.src=value;
+};
+$("src").onchange=e=>change(el=>{if(el.tagName==="IMG")el.src=e.target.value.trim();});
+
+$("musicTitle").oninput=e=>setMusicText("#music h2",e.target.value);
+$("musicTrack").oninput=e=>setMusicText("#music .sub",e.target.value);
+$("musicDescription").oninput=e=>setMusicText("#music .music-box > p",e.target.value);
 function add(tag,text){
  const d=getDoc(),parent=d.querySelector("main")||d.body;
  const el=d.createElement(tag);el.textContent=text;
@@ -136,10 +169,15 @@ $("save").onclick=async()=>{
  if(!r.ok)throw Error(await r.text());
  const rows=await r.json();if(!rows.length)throw Error("لم يتم العثور على سجل الموقع");
  data=rows[0].content||{};
- const next={...data,pageHtml,pageBuilderVersion:1};
+ const musicTexts={
+  title:d.querySelector("#music h2")?.textContent||"",
+  track:d.querySelector("#music .sub")?.textContent||"",
+  description:d.querySelector("#music .music-box > p")?.textContent||""
+ };
+ const next={...data,pageHtml,pageBuilderVersion:1,musicTexts};
  const saved=await fetch(API,{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({content:next,updated_at:new Date().toISOString()})});
  if(!saved.ok)throw Error(await saved.text());
- say("تم حفظ تصميم الموقع في Supabase بنجاح. انشر الملفات بعد اختبار المعاينة.");
+ say("تم حفظ التصميم ونصوص الموسيقى في Supabase. افتح الموقع الرئيسي أو حدّثه لرؤية التغييرات.");
  }catch(e){say("فشل الحفظ: "+e.message);}
 };
 })();
