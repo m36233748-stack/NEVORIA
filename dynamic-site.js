@@ -56,6 +56,7 @@ fetch(API,{
 
  }
 })
-.catch(e=>console.warn("NEVORIA page builder fallback:",e));
+.catch(e=>console.warn("NEVORIA page builder fallback:",e))
+.finally(()=>document.documentElement.classList.remove("nv-loading"));
 
 })();
