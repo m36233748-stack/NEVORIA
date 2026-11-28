@@ -4,7 +4,7 @@ const API="https://bkfiiiqqpvjxfwenuvvb.supabase.co/rest/v1/nevoria_content?id=e
 const KEY="sb_publishable_uzoqwxSKfyyFP0wjbEt9Jg_kqM_AsKW";
 const headers={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);
-let data={},selected=null,frameDoc=null,musicAudioDataUrl=null;
+let data={},selected=null,frameDoc=null,musicAudioDataUrl=null,activeRankGroup=null;
 
 document.body.innerHTML=`
 <style>
@@ -32,6 +32,7 @@ textarea{min-height:75px;resize:vertical}.status{margin-top:9px;color:#a9e5ff;fo
 <button id="addImage">＋ صورة</button>
 <button id="addButton">＋ زر</button>
 <button id="addBox">＋ حاوية</button>
+<button id="addRankGroup">＋ قسم رتب جديد</button>
 <button id="addRank">＋ رتبة جديدة</button>
 </div>
 <div class="status" id="status">جاري تجهيز المحرر...</div>
@@ -75,7 +76,7 @@ function editable(el){
 function select(el){
  if(!editable(el))return;
  if(selected)selected.style.outline="";
- selected=el;selected.style.outline="2px dashed #16a8e8";
+ selected=el;activeRankGroup=el.closest(".nv-rank-group");selected.style.outline="2px dashed #16a8e8";
  $("chosen").textContent="<"+el.tagName.toLowerCase()+">"+(el.id?" #"+el.id:"")+(el.className&&typeof el.className==="string"?" ."+el.className.split(" ")[0]:"");
  $("txt").value=el.innerText||"";
  $("color").value=toHex(getComputedStyle(el).color);
@@ -235,11 +236,7 @@ $("addBox").onclick=()=>{
  el.style.cssText="padding:20px;margin:15px;border:1px solid #9bb3c5;";
  insertAtSelection(el);
 };
-$("addRank").onclick=()=>{
- const d=getDoc();
- const list=d.querySelector("#ranks .cards");
- if(!list){say("لم يتم العثور على قسم عرش نيفوريا.");return;}
-
+function makeRankCard(d){
  const card=d.createElement("article");
  card.className="card";
  card.setAttribute("role","button");
@@ -265,10 +262,49 @@ $("addRank").onclick=()=>{
  card.dataset.nvInfo="معلومات الشخصية الجديدة";
  content.append(rank,name,desc);
  card.append(portrait,content);
- list.appendChild(card);
+ return card;
+}
 
+$("addRankGroup").onclick=()=>{
+ const d=getDoc();
+ const root=d.querySelector("#ranks");
+ if(!root){say("لم يتم العثور على قسم الرتب.");return;}
+
+ const group=d.createElement("div");
+ group.className="nv-rank-group";
+ group.style.marginTop="48px";
+
+ const title=d.createElement("h2");
+ title.className="heading";
+ title.textContent="قسم رتب جديد";
+
+ const subtitle=d.createElement("p");
+ subtitle.className="sub";
+ subtitle.textContent="وصف القسم الجديد";
+
+ const cards=d.createElement("div");
+ cards.className="cards";
+
+ group.append(title,subtitle,cards);
+ root.appendChild(group);
+
+ select(title);
+ say("تم إنشاء قسم جديد. عدّل عنوانه ثم أضف الرتب داخله.");
+};
+
+$("addRank").onclick=()=>{
+ const d=getDoc();
+ const group=activeRankGroup?.isConnected?activeRankGroup:null;
+ const list=group?.querySelector(".cards")||d.querySelector("#ranks > .cards");
+
+ if(!list){say("لم يتم العثور على مكان لإضافة الرتبة.");return;}
+
+ const card=makeRankCard(d);
+ list.appendChild(card);
  select(card);
- say("تمت إضافة الرتبة. عدّل البطاقة ثم اضغط حفظ الموقع.");
+ say(group
+  ?"تمت إضافة الرتبة داخل القسم المحدد."
+  :"تمت إضافة الرتبة داخل عرش نيفوريا.");
 };
 $("duplicate").onclick=()=>change(el=>{const c=el.cloneNode(true);c.style.outline="";el.after(c);select(c);});
 $("delete").onclick=()=>change(el=>{if(["BODY","HTML"].includes(el.tagName)||el.id==="music")return;const p=el.parentElement;el.remove();selected=null;$("chosen").textContent="تم حذف العنصر";});
