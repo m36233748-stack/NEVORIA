@@ -123,20 +123,42 @@ $("align").onchange=e=>change(el=>el.style.textAlign=e.target.value);
 $("padding").oninput=e=>change(el=>el.style.padding=e.target.value);
 $("margin").oninput=e=>change(el=>el.style.margin=e.target.value);
 $("href").onchange=e=>change(el=>{if(el.tagName==="A")el.href=e.target.value;else if(e.target.value){el.style.cursor="pointer";el.dataset.nvHref=e.target.value;}});
+function setPortraitImage(el, value){
+ const portrait=el?.classList?.contains("portrait") ? el : el?.closest?.(".portrait");
+ if(portrait){
+  let img=portrait.querySelector("img");
+  if(!img){
+   img=portrait.ownerDocument.createElement("img");
+   img.style.cssText="width:100%;height:100%;object-fit:cover;display:block;";
+   portrait.textContent="";
+   portrait.appendChild(img);
+  }
+  img.src=value;
+  return true;
+ }
+ if(el?.tagName==="IMG"){
+  el.src=value;
+  return true;
+ }
+ return false;
+}
+
 $("src").oninput=e=>{
  const value=e.target.value.trim();
  const preview=$("imagePreview");
  if(value){
   preview.src=value;
   preview.style.display="block";
+  setPortraitImage(selected,value);
  }else{
   preview.removeAttribute("src");
   preview.style.display="none";
  }
- if(selected?.tagName==="IMG" && value)selected.src=value;
 };
-$("src").onchange=e=>change(el=>{if(el.tagName==="IMG")el.src=e.target.value.trim();});
-
+$("src").onchange=e=>{
+ const value=e.target.value.trim();
+ if(value)setPortraitImage(selected,value);
+};
 
 function readAsDataURL(file){
  return new Promise((resolve,reject)=>{
@@ -152,27 +174,33 @@ $("imageFile").onchange=async e=>{
  if(!file)return;
  if(!file.type.startsWith("image/"))return say("اختر صورة صالحة");
  if(file.size>5*1024*1024)return say("حجم الصورة يجب ألا يتجاوز 5MB");
-
  try{
   say("جاري تجهيز الصورة...");
   const url=await readAsDataURL(file);
   const d=getDoc();
-  let img=selected;
+  const portrait=selected?.classList?.contains("portrait")
+   ? selected : selected?.closest?.(".portrait");
+  let img=selected?.tagName==="IMG" ? selected : null;
 
-  if(!img || img.tagName!=="IMG"){
+  if(portrait){
+   img=portrait.querySelector("img")||d.createElement("img");
+   img.alt=file.name;
+   img.style.cssText="width:100%;height:100%;object-fit:cover;display:block;";
+   portrait.textContent="";
+   if(!img.parentElement)portrait.appendChild(img);
+  }else if(!img){
    img=d.createElement("img");
    img.alt=file.name;
    img.style.cssText="display:block;max-width:100%;height:auto;margin:12px;";
    if(selected?.parentElement)selected.after(img);
    else (d.querySelector("main")||d.body).appendChild(img);
-   select(img);
   }
-
   img.src=url;
+  select(portrait||img);
   $("src").value="";
   $("imagePreview").src=url;
   $("imagePreview").style.display="block";
-  say("الصورة ظهرت في مكانها داخل المعاينة. اضغط حفظ الموقع.");
+  say("تم وضع الصورة. اضغط حفظ الموقع.");
  }catch(err){
   say("فشل اختيار الصورة: "+err.message);
  }
@@ -229,7 +257,20 @@ function add(tag,text){
 $("addText").onclick=()=>add("p","اكتب النص هنا");
 $("addTitle").onclick=()=>add("h2","عنوان جديد");
 $("addImage").onclick=()=>add("img","");
-$("addButton").onclick=()=>add("a","زر جديد");
+$("addButton").onclick=()=>{
+ const url=prompt("اكتب عنوان الوجهة التي سيفتحها الزر:");
+ if(url===null)return;
+ const target=url.trim();
+ if(!target)return alert("اكتب عنوان الوجهة أولاً.");
+ const d=getDoc();
+ const el=d.createElement("a");
+ el.textContent="زر جديد";
+ el.href=target;
+ el.className="button";
+ el.style.cssText="display:inline-block;margin:12px;padding:12px;";
+ insertAtSelection(el);
+ say("تمت إضافة الزر بالرابط المحدد.");
+};
 $("addBox").onclick=()=>{
  const d=getDoc(),el=d.createElement("div");
  el.textContent="حاوية جديدة";
