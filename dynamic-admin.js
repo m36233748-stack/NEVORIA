@@ -1,0 +1,145 @@
+(() => {
+"use strict";
+const API="https://bkfiiiqqpvjxfwenuvvb.supabase.co/rest/v1/nevoria_content?id=eq.1";
+const KEY="sb_publishable_uzoqwxSKfyyFP0wjbEt9Jg_kqM_AsKW";
+const headers={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
+const $=id=>document.getElementById(id);
+let data={},selected=null,frameDoc=null;
+
+document.body.innerHTML=`
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07111e;color:#d9efff;font-family:Arial}
+.top{padding:15px;background:#0c1b2b;border-bottom:1px solid #25445d;position:sticky;top:0;z-index:5}
+h2{margin:0 0 10px;color:#a9e5ff}.tools{display:flex;gap:7px;flex-wrap:wrap}
+button{background:#17334b;color:#dff5ff;border:1px solid #41627c;border-radius:7px;padding:10px;cursor:pointer}
+button.primary{background:#17618a}.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;padding:12px}
+.preview{height:78vh;background:white;border:2px solid #25445d;border-radius:9px;overflow:hidden}
+iframe{width:100%;height:100%;border:0;background:white}
+.panel{background:#0c1b2b;border:1px solid #25445d;border-radius:9px;padding:13px;height:78vh;overflow:auto}
+label{display:block;margin:12px 0 5px;color:#a9e5ff}
+input,textarea,select{width:100%;padding:10px;background:#07111e;color:white;border:1px solid #365873;border-radius:6px}
+textarea{min-height:75px;resize:vertical}.status{margin-top:9px;color:#a9e5ff;font-size:13px}
+.hint{font-size:12px;color:#9bb3c5;line-height:1.6}
+@media(max-width:750px){.layout{grid-template-columns:1fr}.preview{height:58vh}.panel{height:auto;min-height:360px}}
+</style>
+<div class="top">
+<h2>❄ NEVORIA — محرر الموقع الكامل</h2>
+<div class="tools">
+<button class="primary" id="save">حفظ الموقع</button>
+<button id="reload">إعادة تحميل المعاينة</button>
+<button id="addText">＋ نص</button>
+<button id="addTitle">＋ عنوان</button>
+<button id="addImage">＋ صورة</button>
+<button id="addButton">＋ زر</button>
+<button id="addBox">＋ حاوية</button>
+</div>
+<div class="status" id="status">جاري تجهيز المحرر...</div>
+</div>
+<div class="layout">
+<div class="preview"><iframe id="preview" src="index.html?editorPreview=1"></iframe></div>
+<div class="panel">
+<h3>العنصر المحدد</h3>
+<div class="hint" id="chosen">اضغط على أي عنصر داخل معاينة الموقع لتحديده وتعديله. قسم الموسيقى مستثنى للحفاظ عليه.</div>
+<label>النص / المحتوى</label>
+<textarea id="txt" placeholder="محتوى العنصر"></textarea>
+<label>لون النص</label><input id="color" type="color" value="#ffffff">
+<label>لون الخلفية</label><input id="bg" type="color" value="#07111e">
+<label>حجم الخط</label><input id="size" type="number" min="8" max="120" placeholder="مثلاً 24">
+<label>المحاذاة</label>
+<select id="align"><option value="">افتراضي</option><option>right</option><option>center</option><option>left</option></select>
+<label>الهامش الداخلي</label><input id="padding" placeholder="مثلاً 15px">
+<label>المسافة الخارجية</label><input id="margin" placeholder="مثلاً 12px">
+<label>رابط العنصر</label><input id="href" placeholder="https://...">
+<label>رابط الصورة</label><input id="src" placeholder="رابط الصورة">
+<div class="tools" style="margin-top:15px">
+<button id="duplicate">تكرار</button><button id="up">↑ للأعلى</button><button id="down">↓ للأسفل</button><button id="delete">حذف العنصر</button>
+</div>
+<p class="hint">التغييرات تظهر مباشرة في المعاينة. الحفظ يرسل تصميم الصفحة إلى قاعدة البيانات. الموسيقى لا تدخل ضمن التعديلات.</p>
+</div>
+</div>`;
+
+const status=$("status"),frame=$("preview");
+function say(s){status.textContent=s}
+function getDoc(){return frame.contentDocument}
+function editable(el){
+ return el && el.nodeType===1 && !el.closest("#music") &&
+ !["SCRIPT","STYLE","LINK","META"].includes(el.tagName);
+}
+function select(el){
+ if(!editable(el))return;
+ if(selected)selected.style.outline="";
+ selected=el;selected.style.outline="2px dashed #16a8e8";
+ $("chosen").textContent="<"+el.tagName.toLowerCase()+">"+(el.id?" #"+el.id:"")+(el.className&&typeof el.className==="string"?" ."+el.className.split(" ")[0]:"");
+ $("txt").value=el.innerText||"";
+ $("color").value=toHex(getComputedStyle(el).color);
+ $("bg").value=toHex(getComputedStyle(el).backgroundColor);
+ $("size").value=parseInt(getComputedStyle(el).fontSize)||"";
+ $("align").value=el.style.textAlign||"";
+ $("padding").value=el.style.padding||"";
+ $("margin").value=el.style.margin||"";
+ $("href").value=el.tagName==="A"?el.getAttribute("href")||"":"";
+ $("src").value=el.tagName==="IMG"?el.getAttribute("src")||"":"";
+}
+function toHex(c){
+ if(!c||c==="transparent")return "#000000";
+ let m=c.match(/\d+/g);if(!m||m.length<3)return "#000000";
+ return "#"+m.slice(0,3).map(x=>Number(x).toString(16).padStart(2,"0")).join("");
+}
+function bind(){
+ frameDoc=getDoc();if(!frameDoc)return;
+ frameDoc.addEventListener("click",e=>{
+  if(e.target.closest("#music"))return;
+  e.preventDefault();e.stopPropagation();
+  select(e.target.closest("a,button,img,h1,h2,h3,h4,p,div,section,article,footer,header")||e.target);
+ },true);
+ say("المعاينة جاهزة. اضغط على أي عنصر لتعديله.");
+}
+frame.addEventListener("load",bind);
+function change(fn){if(!selected)return;fn(selected);}
+$("txt").oninput=e=>change(el=>el.innerText=e.target.value);
+$("color").oninput=e=>change(el=>el.style.color=e.target.value);
+$("bg").oninput=e=>change(el=>el.style.backgroundColor=e.target.value);
+$("size").oninput=e=>change(el=>el.style.fontSize=e.target.value?e.target.value+"px":"");
+$("align").onchange=e=>change(el=>el.style.textAlign=e.target.value);
+$("padding").oninput=e=>change(el=>el.style.padding=e.target.value);
+$("margin").oninput=e=>change(el=>el.style.margin=e.target.value);
+$("href").onchange=e=>change(el=>{if(el.tagName==="A")el.href=e.target.value;else if(e.target.value){el.style.cursor="pointer";el.dataset.nvHref=e.target.value;}});
+$("src").onchange=e=>change(el=>{if(el.tagName==="IMG")el.src=e.target.value;});
+function add(tag,text){
+ const d=getDoc(),parent=d.querySelector("main")||d.body;
+ const el=d.createElement(tag);el.textContent=text;
+ el.style.cssText="margin:12px;padding:12px;";
+ if(tag==="a"){el.href="#";el.className="button";}
+ if(tag==="img"){el.alt="صورة جديدة";el.src="";el.style.maxWidth="100%";}
+ parent.appendChild(el);select(el);
+}
+$("addText").onclick=()=>add("p","اكتب النص هنا");
+$("addTitle").onclick=()=>add("h2","عنوان جديد");
+$("addImage").onclick=()=>add("img","");
+$("addButton").onclick=()=>add("a","زر جديد");
+$("addBox").onclick=()=>{const d=getDoc(),el=d.createElement("div");el.textContent="حاوية جديدة";el.style.cssText="padding:20px;margin:15px;border:1px solid #9bb3c5;";(d.querySelector("main")||d.body).appendChild(el);select(el);};
+$("duplicate").onclick=()=>change(el=>{const c=el.cloneNode(true);c.style.outline="";el.after(c);select(c);});
+$("delete").onclick=()=>change(el=>{if(["BODY","HTML"].includes(el.tagName)||el.id==="music")return;const p=el.parentElement;el.remove();selected=null;$("chosen").textContent="تم حذف العنصر";});
+$("up").onclick=()=>change(el=>{if(el.previousElementSibling&&!el.previousElementSibling.closest("#music"))el.parentElement.insertBefore(el,el.previousElementSibling);});
+$("down").onclick=()=>change(el=>{if(el.nextElementSibling&&!el.nextElementSibling.closest("#music"))el.parentElement.insertBefore(el.nextElementSibling,el);});
+$("reload").onclick=()=>{frame.src="index.html?editorPreview="+Date.now();selected=null;say("جاري تحديث المعاينة...");};
+$("save").onclick=async()=>{
+ try{
+ say("جاري تجهيز الصفحة...");
+ const d=getDoc();if(!d)throw Error("المعاينة لم تكتمل");
+ const clone=d.body.cloneNode(true);
+ clone.querySelectorAll("script, #music").forEach(x=>x.remove());
+ clone.querySelectorAll("[style]").forEach(x=>x.style.removeProperty("outline"));
+ clone.querySelectorAll("[data-nv-href]").forEach(x=>{const a=d.createElement("a");a.href=x.dataset.nvHref;a.innerHTML=x.innerHTML;x.replaceWith(a);});
+ const pageHtml=clone.innerHTML;
+ const r=await fetch(API,{headers});
+ if(!r.ok)throw Error(await r.text());
+ const rows=await r.json();if(!rows.length)throw Error("لم يتم العثور على سجل الموقع");
+ data=rows[0].content||{};
+ const next={...data,pageHtml,pageBuilderVersion:1};
+ const saved=await fetch(API,{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({content:next,updated_at:new Date().toISOString()})});
+ if(!saved.ok)throw Error(await saved.text());
+ say("تم حفظ تصميم الموقع في Supabase بنجاح. انشر الملفات بعد اختبار المعاينة.");
+ }catch(e){say("فشل الحفظ: "+e.message);}
+};
+})();
