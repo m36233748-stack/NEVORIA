@@ -92,8 +92,14 @@
   desc3:"مستشار الملك",desc4:"وزير الملك"
  };
 
+ let remoteData = {};
+ window.NEVORIA_DATA = remoteData;
+
  function get(key){
-  try{return localStorage.getItem("nevoria_"+key)}catch(e){return null}
+  try{
+   if(Object.prototype.hasOwnProperty.call(remoteData,key)) return remoteData[key];
+   return localStorage.getItem("nevoria_"+key);
+  }catch(e){return null}
  }
 
  function update(){
@@ -123,6 +129,15 @@
  update();
  window.addEventListener("storage",update);
  window.addEventListener("pageshow",update);
+
+ fetch("site-data.json?v="+Date.now())
+  .then(r=>{if(!r.ok)throw new Error("No published data");return r.json();})
+  .then(data=>{
+    remoteData=data||{};
+    window.NEVORIA_DATA=remoteData;
+    update();
+  })
+  .catch(()=>console.log("Using default/local NEVORIA data"));
 
  // إدارة الموسيقى موجودة في enhance.js فقط.
 })();

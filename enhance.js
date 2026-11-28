@@ -149,7 +149,7 @@
       document.getElementById("nvRank").textContent = ranks[i];
 
       document.getElementById("nvInfo").textContent =
-        localStorage.getItem("nevoria_rank_info_" + i) || defaults[i];
+        (window.NEVORIA_DATA?.["rank_info_" + i] || localStorage.getItem("nevoria_rank_info_" + i)) || defaults[i];
 
       modal.classList.add("show");
 
