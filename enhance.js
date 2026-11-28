@@ -130,43 +130,44 @@
     }
   }
 
-  // ربط البطاقات بالمعلومات
-  const cards = document.querySelectorAll("#ranks .card");
 
-  cards.forEach((card, i) => {
-    if (i >= 5) return;
+  // ربط كل بطاقات الرتب، بما فيها الرتب الجديدة
+  function openNevoriaRank(card) {
+    const cards = [...document.querySelectorAll("#ranks .cards .card")];
+    const i = cards.indexOf(card);
+    if (i < 0) return;
 
-    card.classList.add("nv-card-click");
-    card.setAttribute("role", "button");
-    card.setAttribute("tabindex", "0");
+    const name = card.querySelector("h3")?.textContent || "شخصية نيفوريا";
+    const rank = card.querySelector(".rank")?.textContent || ranks[i] || "رتبة نيفوريا";
+    const description = card.querySelector(".card-content p")?.textContent || "";
 
-    function openRank() {
-      const nameElement = document.getElementById("name" + i);
+    document.getElementById("nvTitle").textContent = name;
+    document.getElementById("nvRank").textContent = rank;
+    document.getElementById("nvInfo").textContent =
+      (window.NEVORIA_DATA?.["rank_info_" + i] ||
+       localStorage.getItem("nevoria_rank_info_" + i)) ||
+      card.dataset.nvInfo || defaults[i] || description ||
+      "لا توجد معلومات إضافية بعد.";
 
-      document.getElementById("nvTitle").textContent =
-        nameElement?.textContent || "شخصية نيفوريا";
+    modal.classList.add("show");
+    card.classList.remove("nv-active");
+    void card.offsetWidth;
+    card.classList.add("nv-active");
+    glowSound();
+  }
 
-      document.getElementById("nvRank").textContent = ranks[i];
+  document.addEventListener("click", event => {
+    const card = event.target.closest?.("#ranks .cards .card");
+    if (card) openNevoriaRank(card);
+  });
 
-      document.getElementById("nvInfo").textContent =
-        (window.NEVORIA_DATA?.["rank_info_" + i] || localStorage.getItem("nevoria_rank_info_" + i)) || defaults[i];
-
-      modal.classList.add("show");
-
-      card.classList.remove("nv-active");
-      void card.offsetWidth;
-      card.classList.add("nv-active");
-
-      glowSound();
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const card = event.target.closest?.("#ranks .cards .card");
+    if (card) {
+      event.preventDefault();
+      openNevoriaRank(card);
     }
-
-    card.addEventListener("click", openRank);
-    card.addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        openRank();
-      }
-    });
   });
 
   // تشغيل الموسيقى المدمجة عند أول تفاعل

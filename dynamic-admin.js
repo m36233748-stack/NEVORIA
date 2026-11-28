@@ -4,7 +4,7 @@ const API="https://bkfiiiqqpvjxfwenuvvb.supabase.co/rest/v1/nevoria_content?id=e
 const KEY="sb_publishable_uzoqwxSKfyyFP0wjbEt9Jg_kqM_AsKW";
 const headers={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);
-let data={},selected=null,frameDoc=null;
+let data={},selected=null,frameDoc=null,musicAudioDataUrl=null;
 
 document.body.innerHTML=`
 <style>
@@ -32,6 +32,7 @@ textarea{min-height:75px;resize:vertical}.status{margin-top:9px;color:#a9e5ff;fo
 <button id="addImage">＋ صورة</button>
 <button id="addButton">＋ زر</button>
 <button id="addBox">＋ حاوية</button>
+<button id="addRank">＋ رتبة جديدة</button>
 </div>
 <div class="status" id="status">جاري تجهيز المحرر...</div>
 </div>
@@ -50,13 +51,13 @@ textarea{min-height:75px;resize:vertical}.status{margin-top:9px;color:#a9e5ff;fo
 <label>الهامش الداخلي</label><input id="padding" placeholder="مثلاً 15px">
 <label>المسافة الخارجية</label><input id="margin" placeholder="مثلاً 12px">
 <label>رابط العنصر</label><input id="href" placeholder="https://...">
-<label>رابط الصورة</label><input id="src" placeholder="رابط الصورة">
+<label>رابط الصورة</label><input id="src" placeholder="رابط الصورة"><label>أو اختر صورة من ملفات جهازك</label><input id="imageFile" type="file" accept="image/*">
 <img id="imagePreview" alt="معاينة الصورة" style="display:none;width:100%;max-height:180px;object-fit:contain;margin-top:10px;border:1px solid #365873;border-radius:7px">
 <hr style="border-color:#25445d;margin:20px 0">
 <h3>❄ تعديل نصوص الموسيقى</h3>
 <label>عنوان قسم الموسيقى</label><input id="musicTitle" placeholder="موسيقى نيفوريا">
 <label>اسم المقطع الموسيقي</label><input id="musicTrack" placeholder="اسم المقطع">
-<label>وصف الموسيقى</label><input id="musicDescription" placeholder="وصف المقطع">
+<label>وصف الموسيقى</label><input id="musicDescription" placeholder="وصف المقطع"><label>اختيار ملف الصوت من جهازك</label><input id="audioFile" type="file" accept="audio/*"><p class="hint">يفضل ألا يتجاوز حجم الصوت 4MB.</p>
 <div class="tools" style="margin-top:15px">
 <button id="duplicate">تكرار</button><button id="up">↑ للأعلى</button><button id="down">↓ للأسفل</button><button id="delete">حذف العنصر</button>
 </div>
@@ -135,6 +136,68 @@ $("src").oninput=e=>{
 };
 $("src").onchange=e=>change(el=>{if(el.tagName==="IMG")el.src=e.target.value.trim();});
 
+
+function readAsDataURL(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(reader.result);
+  reader.onerror=()=>reject(new Error("تعذرت قراءة الملف"));
+  reader.readAsDataURL(file);
+ });
+}
+
+$("imageFile").onchange=async e=>{
+ const file=e.target.files?.[0];
+ if(!file)return;
+ if(!file.type.startsWith("image/"))return say("اختر صورة صالحة");
+ if(file.size>5*1024*1024)return say("حجم الصورة يجب ألا يتجاوز 5MB");
+
+ try{
+  say("جاري تجهيز الصورة...");
+  const url=await readAsDataURL(file);
+  const d=getDoc();
+  let img=selected;
+
+  if(!img || img.tagName!=="IMG"){
+   img=d.createElement("img");
+   img.alt=file.name;
+   img.style.cssText="display:block;max-width:100%;height:auto;margin:12px;";
+   if(selected?.parentElement)selected.after(img);
+   else (d.querySelector("main")||d.body).appendChild(img);
+   select(img);
+  }
+
+  img.src=url;
+  $("src").value="";
+  $("imagePreview").src=url;
+  $("imagePreview").style.display="block";
+  say("الصورة ظهرت في مكانها داخل المعاينة. اضغط حفظ الموقع.");
+ }catch(err){
+  say("فشل اختيار الصورة: "+err.message);
+ }
+};
+
+$("audioFile").onchange=async e=>{
+ const file=e.target.files?.[0];
+ if(!file)return;
+ if(!file.type.startsWith("audio/"))return say("اختر ملف صوت صالح");
+ if(file.size>4*1024*1024)return say("حجم الصوت يجب ألا يتجاوز 4MB");
+
+ try{
+  say("جاري تجهيز الصوت...");
+  musicAudioDataUrl=await readAsDataURL(file);
+
+  const audio=getDoc()?.querySelector("#music audio");
+  if(audio){
+   audio.src=musicAudioDataUrl;
+   audio.load();
+  }
+  say("تم اختيار الصوت. اضغط حفظ الموقع لحفظه.");
+ }catch(err){
+  say("فشل اختيار الصوت: "+err.message);
+ }
+};
+
 $("musicTitle").oninput=e=>setMusicText("#music h2",e.target.value);
 $("musicTrack").oninput=e=>setMusicText("#music .sub",e.target.value);
 $("musicDescription").oninput=e=>setMusicText("#music .music-box > p",e.target.value);
@@ -151,6 +214,41 @@ $("addTitle").onclick=()=>add("h2","عنوان جديد");
 $("addImage").onclick=()=>add("img","");
 $("addButton").onclick=()=>add("a","زر جديد");
 $("addBox").onclick=()=>{const d=getDoc(),el=d.createElement("div");el.textContent="حاوية جديدة";el.style.cssText="padding:20px;margin:15px;border:1px solid #9bb3c5;";(d.querySelector("main")||d.body).appendChild(el);select(el);};
+$("addRank").onclick=()=>{
+ const d=getDoc();
+ const list=d.querySelector("#ranks .cards");
+ if(!list){say("لم يتم العثور على قسم عرش نيفوريا.");return;}
+
+ const card=d.createElement("article");
+ card.className="card";
+ card.setAttribute("role","button");
+ card.setAttribute("tabindex","0");
+
+ const portrait=d.createElement("div");
+ portrait.className="portrait";
+ portrait.textContent="❄";
+
+ const content=d.createElement("div");
+ content.className="card-content";
+
+ const rank=d.createElement("div");
+ rank.className="rank";
+ rank.textContent="NEW RANK";
+
+ const name=d.createElement("h3");
+ name.textContent="اسم الشخصية";
+
+ const desc=d.createElement("p");
+ desc.textContent="المسمى الوظيفي";
+
+ card.dataset.nvInfo="معلومات الشخصية الجديدة";
+ content.append(rank,name,desc);
+ card.append(portrait,content);
+ list.appendChild(card);
+
+ select(card);
+ say("تمت إضافة الرتبة. عدّل البطاقة ثم اضغط حفظ الموقع.");
+};
 $("duplicate").onclick=()=>change(el=>{const c=el.cloneNode(true);c.style.outline="";el.after(c);select(c);});
 $("delete").onclick=()=>change(el=>{if(["BODY","HTML"].includes(el.tagName)||el.id==="music")return;const p=el.parentElement;el.remove();selected=null;$("chosen").textContent="تم حذف العنصر";});
 $("up").onclick=()=>change(el=>{if(el.previousElementSibling&&!el.previousElementSibling.closest("#music"))el.parentElement.insertBefore(el,el.previousElementSibling);});
@@ -175,6 +273,7 @@ $("save").onclick=async()=>{
   description:d.querySelector("#music .music-box > p")?.textContent||""
  };
  const next={...data,pageHtml,pageBuilderVersion:1,musicTexts};
+ if(musicAudioDataUrl)next.musicAudioDataUrl=musicAudioDataUrl;
  const saved=await fetch(API,{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({content:next,updated_at:new Date().toISOString()})});
  if(!saved.ok)throw Error(await saved.text());
  say("تم حفظ التصميم ونصوص الموسيقى في Supabase. افتح الموقع الرئيسي أو حدّثه لرؤية التغييرات.");
