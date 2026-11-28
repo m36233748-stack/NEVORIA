@@ -169,25 +169,22 @@
     });
   });
 
-  // تشغيل الموسيقى عند أول لمسة
+  // تشغيل الموسيقى المدمجة عند أول تفاعل
   const audio = document.getElementById("musicAudio");
 
   if (audio) {
+    audio.src = new URL("soundtrack.mp3", document.baseURI).href;
     audio.loop = true;
     audio.preload = "auto";
     audio.volume = 0.35;
-    audio.muted = true;
-
-    // محاولة التحميل والتشغيل المكتوم عند الدخول
-    audio.play().catch(() => {});
+    audio.muted = false;
 
     async function startMusic() {
       try {
-        audio.muted = false;
         await audio.play();
         document.removeEventListener("pointerdown", startMusic);
         document.removeEventListener("keydown", startMusic);
-        console.log("NEVORIA music started");
+        console.log("NEVORIA soundtrack started:", audio.currentSrc);
       } catch (error) {
         console.log("Music error:", error);
       }
