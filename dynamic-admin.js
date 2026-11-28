@@ -201,19 +201,40 @@ $("audioFile").onchange=async e=>{
 $("musicTitle").oninput=e=>setMusicText("#music h2",e.target.value);
 $("musicTrack").oninput=e=>setMusicText("#music .sub",e.target.value);
 $("musicDescription").oninput=e=>setMusicText("#music .music-box > p",e.target.value);
+function insertAtSelection(el){
+ const d=getDoc();
+ if(selected && selected.ownerDocument===d && selected.isConnected &&
+    !selected.closest("#music")){
+   selected.parentNode.insertBefore(el,selected.nextSibling);
+ }else{
+   (d.querySelector("main")||d.body).appendChild(el);
+ }
+ select(el);
+}
+
 function add(tag,text){
- const d=getDoc(),parent=d.querySelector("main")||d.body;
- const el=d.createElement(tag);el.textContent=text;
+ const d=getDoc();
+ const el=d.createElement(tag);
+ el.textContent=text;
  el.style.cssText="margin:12px;padding:12px;";
  if(tag==="a"){el.href="#";el.className="button";}
- if(tag==="img"){el.alt="صورة جديدة";el.src="";el.style.maxWidth="100%";}
- parent.appendChild(el);select(el);
+ if(tag==="img"){
+   el.alt="صورة جديدة";
+   el.src="";
+   el.style.maxWidth="100%";
+ }
+ insertAtSelection(el);
 }
 $("addText").onclick=()=>add("p","اكتب النص هنا");
 $("addTitle").onclick=()=>add("h2","عنوان جديد");
 $("addImage").onclick=()=>add("img","");
 $("addButton").onclick=()=>add("a","زر جديد");
-$("addBox").onclick=()=>{const d=getDoc(),el=d.createElement("div");el.textContent="حاوية جديدة";el.style.cssText="padding:20px;margin:15px;border:1px solid #9bb3c5;";(d.querySelector("main")||d.body).appendChild(el);select(el);};
+$("addBox").onclick=()=>{
+ const d=getDoc(),el=d.createElement("div");
+ el.textContent="حاوية جديدة";
+ el.style.cssText="padding:20px;margin:15px;border:1px solid #9bb3c5;";
+ insertAtSelection(el);
+};
 $("addRank").onclick=()=>{
  const d=getDoc();
  const list=d.querySelector("#ranks .cards");
