@@ -45,6 +45,15 @@ fetch(API,{
   if(title && typeof musicTexts.title==="string")title.textContent=musicTexts.title;
   if(track && typeof musicTexts.track==="string")track.textContent=musicTexts.track;
   if(description && typeof musicTexts.description==="string")description.textContent=musicTexts.description;
+
+  if(typeof content.musicAudioDataUrl==="string" && content.musicAudioDataUrl.startsWith("data:audio/")){
+   const audio=music.querySelector("audio");
+   if(audio){
+    audio.src=content.musicAudioDataUrl;
+    audio.load();
+   }
+  }
+
  }
 })
 .catch(e=>console.warn("NEVORIA page builder fallback:",e));
