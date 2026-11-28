@@ -91,6 +91,35 @@
    <p>استمع إلى موسيقى الإقليم</p>
    
    <audio id="musicAudio" src="soundtrack.mp3?v=audiofix20261128" preload="auto" loop></audio>
+
+<script>
+(() => {
+ const startMusic = () => {
+  const audio = document.getElementById("musicAudio");
+  if (!audio) return;
+
+  const result = audio.play();
+  if (result && typeof result.catch === "function") {
+   result.catch(() => {});
+  }
+ };
+
+ document.addEventListener("DOMContentLoaded", startMusic, {once:true});
+ window.addEventListener("pageshow", startMusic);
+
+ const unlock = () => {
+  startMusic();
+  document.removeEventListener("pointerdown", unlock);
+  document.removeEventListener("touchstart", unlock);
+  document.removeEventListener("click", unlock);
+ };
+
+ document.addEventListener("pointerdown", unlock, {once:true});
+ document.addEventListener("touchstart", unlock, {once:true, passive:true});
+ document.addEventListener("click", unlock, {once:true});
+})();
+</script>
+
    
   </div>
  </section>
