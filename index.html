@@ -130,14 +130,34 @@
  window.addEventListener("storage",update);
  window.addEventListener("pageshow",update);
 
- fetch("site-data.json?v="+Date.now())
-  .then(r=>{if(!r.ok)throw new Error("No published data");return r.json();})
-  .then(data=>{
-    remoteData=data||{};
+ const SUPABASE_URL = "https://bkfiiiqqpvjxfwenuvvb.supabase.co";
+ const SUPABASE_KEY = "sb_publishable_uzoqwxSKfyyFP0wjbEt9Jg_kqM_AsKW";
+
+ fetch(SUPABASE_URL + "/rest/v1/nevoria_content?id=eq.1&select=content", {
+   headers: {
+     apikey: SUPABASE_KEY,
+     Authorization: "Bearer " + SUPABASE_KEY
+   },
+   cache: "no-store"
+ })
+  .then(r=>{if(!r.ok)throw new Error("Supabase read failed: "+r.status);return r.json();})
+  .then(rows=>{
+    if(!rows || !rows.length || !rows[0].content) throw new Error("No cloud content");
+    remoteData=rows[0].content;
     window.NEVORIA_DATA=remoteData;
     update();
   })
-  .catch(()=>console.log("Using default/local NEVORIA data"));
+  .catch(err=>{
+    console.warn("Using site-data.json fallback:",err);
+    fetch("site-data.json?v="+Date.now())
+      .then(r=>{if(!r.ok)throw new Error("No published data");return r.json();})
+      .then(data=>{
+        remoteData=data||{};
+        window.NEVORIA_DATA=remoteData;
+        update();
+      })
+      .catch(()=>console.log("Using default/local NEVORIA data"));
+  });
 
  // إدارة الموسيقى موجودة في enhance.js فقط.
 })();
