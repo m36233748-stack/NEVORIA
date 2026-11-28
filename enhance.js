@@ -173,7 +173,7 @@
   const audio = document.getElementById("musicAudio");
 
   if (audio) {
-    audio.src = new URL("soundtrack.mp3", document.baseURI).href;
+    audio.src = new URL("soundtrack.mp3?v=audiofix20261128", document.baseURI).href;
     audio.loop = true;
     audio.preload = "auto";
     audio.volume = 0.35;
