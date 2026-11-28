@@ -1,0 +1,78 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Cinzel:wght@600;700&display=swap');
+
+:root {
+  --bg:#060d18;
+  --panel:#0c1b2b;
+  --ice:#a9e5ff;
+  --blue:#4e9ec8;
+  --muted:#9bb3c5;
+  --line:#25445d;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+ margin:0;background:radial-gradient(ellipse at 50% 0%,#173b56 0%,transparent 50%),var(--bg);
+ color:#eff9ff;font-family:Cairo,sans-serif;
+}
+header{
+ position:sticky;top:0;z-index:20;
+ display:flex;justify-content:space-between;align-items:center;
+ padding:15px 6%;background:#06101beF;
+ border-bottom:1px solid var(--line);backdrop-filter:blur(12px);
+}
+.logo{font:700 25px Cinzel,serif;letter-spacing:3px;color:var(--ice)}
+nav{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+a{color:var(--muted);text-decoration:none}
+a:hover{color:var(--ice)}
+button,.button{
+ cursor:pointer;border:1px solid #6cbce4;
+ border-radius:10px;padding:10px 18px;
+ background:linear-gradient(135deg,#1b4965,#0b263b);
+ color:white;font:700 14px Cairo;
+}
+.hero{
+ min-height:75vh;display:grid;place-items:center;text-align:center;
+ padding:60px 20px;
+ background:linear-gradient(#06101b66,#06101bcc),
+ radial-gradient(ellipse at center,#285675,#07111e 70%);
+}
+.hero .tag{letter-spacing:6px;color:var(--ice);font-size:12px}
+.hero h1{
+ font:700 clamp(55px,11vw,110px) Cinzel,serif;
+ letter-spacing:8px;margin:15px 0;color:#e7f8ff;
+ text-shadow:0 0 35px #80d7ff88;
+}
+.hero p{font-size:20px;line-height:2;color:#c0d9e9;white-space:pre-line}
+section{max-width:1250px;margin:auto;padding:75px 6%}
+.heading{text-align:center;color:var(--ice);font-size:31px;margin:0 0 10px}
+.sub{text-align:center;color:var(--muted);margin:0 0 35px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:22px}
+.card{
+ overflow:hidden;text-align:center;background:linear-gradient(150deg,#132d43,#091725);
+ border:1px solid var(--line);border-radius:17px;
+ transition:.25s;box-shadow:0 15px 35px #0005;
+}
+.card:hover{transform:translateY(-6px);border-color:var(--ice)}
+.portrait{
+ height:270px;display:grid;place-items:center;
+ background:linear-gradient(145deg,#1a405b,#091522);
+ color:var(--ice);font-size:65px;overflow:hidden;
+}
+.portrait img{width:100%;height:100%;object-fit:cover}
+.card-content{padding:18px}
+.rank{color:#8dcce9;font-size:12px;letter-spacing:2px}
+.card h3{font-size:22px;margin:7px 0}
+.card p{color:var(--muted);font-size:14px;margin:0}
+.about-box,.music-box{
+ max-width:850px;margin:auto;text-align:center;padding:30px;
+ background:var(--panel);border:1px solid var(--line);
+ border-radius:18px;line-height:2.2;color:#c4d9e7;
+}
+.music-box button{margin:12px}
+footer{text-align:center;padding:30px;color:#7896aa;border-top:1px solid var(--line)}
+@media(max-width:600px){
+ header{padding:12px 4%}
+ nav{gap:10px;font-size:12px}
+ .hero h1{letter-spacing:3px}
+ section{padding:50px 5%}
+}

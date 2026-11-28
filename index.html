@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEVORIA</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+ <div class="logo">❄ NEVORIA</div>
+ <nav>
+  <a href="#ranks">الشخصيات</a>
+  <a href="#about">عن الإقليم</a>
+  <a href="#music">الموسيقى</a>
+  
+ </nav>
+</header>
+
+<main>
+ <section class="hero">
+  <div>
+   <div class="tag">THE FROZEN KINGDOM</div>
+   <h1 id="heroTitle">NEVORIA</h1>
+   <p id="heroSubtitle">إقليم نيفوريا
+حيث يُصنع المجد وتُكتب الأساطير.</p>
+   <a class="button" href="#ranks">اكتشف الإقليم</a>
+  </div>
+ </section>
+
+ <section id="ranks">
+  <h2 class="heading" id="ranksTitle">عرش نيفوريا</h2>
+  <p class="sub" id="ranksSubtitle">أصحاب السلطة والنفوذ في الإقليم</p>
+  <div class="cards">
+   <article class="card">
+    <div class="portrait" id="portrait0">❄</div>
+    <div class="card-content"><div class="rank">KING</div><h3 id="name0">زوفان</h3><p id="desc0">ملك إقليم نيفوريا</p></div>
+   </article>
+   <article class="card">
+    <div class="portrait" id="portrait1">❄</div>
+    <div class="card-content"><div class="rank">VICE KING</div><h3 id="name1">ليفاي</h3><p id="desc1">نائب الملك</p></div>
+   </article>
+   <article class="card">
+    <div class="portrait" id="portrait2">❄</div>
+    <div class="card-content"><div class="rank">VICE KING</div><h3 id="name2">مايكي</h3><p id="desc2">نائب الملك</p></div>
+   </article>
+   <article class="card">
+    <div class="portrait" id="portrait3">❄</div>
+    <div class="card-content"><div class="rank">ROYAL ADVISOR</div><h3 id="name3">هارتنت</h3><p id="desc3">مستشار الملك</p></div>
+   </article>
+   <article class="card">
+    <div class="portrait" id="portrait4">❄</div>
+    <div class="card-content"><div class="rank">MINISTER</div><h3 id="name4">سونغ</h3><p id="desc4">وزير الملك</p></div>
+   </article>
+  </div>
+ </section>
+
+ <section id="about">
+  <h2 class="heading" id="aboutTitle">عن نيفوريا</h2>
+  <div class="about-box" id="aboutText">
+   في أقصى الشمال، يقف إقليم نيفوريا شامخًا؛ أرض يجتمع فيها الغموض والقوة والولاء، وتُكتب فيها الحكايات التي لا تُنسى.
+  </div>
+ </section>
+
+ <section id="music">
+  <h2 class="heading">موسيقى نيفوريا</h2>
+  <p class="sub">Dirtmouth Remix</p>
+  <div class="music-box">
+   <p>استمع إلى موسيقى الإقليم</p>
+   
+   <audio id="musicAudio" src="music.mp3" preload="auto" autoplay muted loop></audio>
+   
+  </div>
+ </section>
+</main>
+
+<footer id="footerText">❄ NEVORIA · حيث يُصنع المجد وتُكتب الأساطير</footer>
+
+<script>
+(() => {
+ const defaults = {
+  heroTitle:"NEVORIA",
+  heroSubtitle:"إقليم نيفوريا\nحيث يُصنع المجد وتُكتب الأساطير.",
+  ranksTitle:"عرش نيفوريا",
+  ranksSubtitle:"أصحاب السلطة والنفوذ في الإقليم",
+  aboutTitle:"عن نيفوريا",
+  aboutText:"في أقصى الشمال، يقف إقليم نيفوريا شامخًا؛ أرض يجتمع فيها الغموض والقوة والولاء، وتُكتب فيها الحكايات التي لا تُنسى.",
+  footerText:"❄ NEVORIA · حيث يُصنع المجد وتُكتب الأساطير",
+  name0:"زوفان",name1:"ليفاي",name2:"مايكي",name3:"هارتنت",name4:"سونغ",
+  desc0:"ملك إقليم نيفوريا",desc1:"نائب الملك",desc2:"نائب الملك",
+  desc3:"مستشار الملك",desc4:"وزير الملك"
+ };
+
+ function get(key){
+  try{return localStorage.getItem("nevoria_"+key)}catch(e){return null}
+ }
+
+ function update(){
+  Object.entries(defaults).forEach(([key,def])=>{
+   const el=document.getElementById(key);
+   if(el)el.textContent=get(key)??def;
+  });
+
+  document.title=get("siteTitle")||"NEVORIA | إقليم نيفوريا";
+
+  const font=get("font")||"Cairo";
+  document.body.style.fontFamily='"'+font+'",sans-serif';
+
+  for(let i=0;i<5;i++){
+   const data=get("image"+i);
+   const holder=document.getElementById("portrait"+i);
+   if(data&&holder){
+    holder.replaceChildren();
+    const img=document.createElement("img");
+    img.src=data;
+    img.alt=get("name"+i)||"شخصية نيفوريا";
+    holder.appendChild(img);
+   }
+  }
+ }
+
+ update();
+ window.addEventListener("storage",update);
+ window.addEventListener("pageshow",update);
+
+ // إدارة الموسيقى موجودة في enhance.js فقط.
+})();
+</script>
+<script src="enhance.js"></script>
+</body>
+</html>
