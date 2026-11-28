@@ -3,15 +3,35 @@
 <head>
 <meta charset="UTF-8">
 <style>
-html.nv-loading { background:#06101b; }
-html.nv-loading body { visibility:hidden; }
+#nv-loader{
+ position:fixed;inset:0;z-index:999999;
+ display:flex;flex-direction:column;
+ align-items:center;justify-content:center;
+ gap:18px;background:#06101b;color:#d9f3ff;
+ font-family:inherit;transition:opacity .25s ease;
+}
+#nv-loader .nv-spinner{
+ width:48px;height:48px;border:3px solid #29465b;
+ border-top-color:#b8eaff;border-radius:50%;
+ animation:nvspin .7s linear infinite;
+}
+#nv-loader p{margin:0;font-size:15px;letter-spacing:1px}
+@keyframes nvspin{to{transform:rotate(360deg)}}
 </style>
-<script>document.documentElement.classList.add("nv-loading");</script>
+<script>
+window.setTimeout(()=>{
+ document.getElementById("nv-loader")?.remove();
+},4000);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NEVORIA</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="nv-loader">
+ <div class="nv-spinner"></div>
+ <p>جاري تجهيز إقليم نيفوريا...</p>
+</div>
 
 <header>
  <div class="logo">❄ NEVORIA</div>
