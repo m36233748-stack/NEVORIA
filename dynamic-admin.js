@@ -123,16 +123,22 @@ $("align").onchange=e=>change(el=>el.style.textAlign=e.target.value);
 $("padding").oninput=e=>change(el=>el.style.padding=e.target.value);
 $("margin").oninput=e=>change(el=>el.style.margin=e.target.value);
 $("href").onchange=e=>change(el=>{if(el.tagName==="A")el.href=e.target.value;else if(e.target.value){el.style.cursor="pointer";el.dataset.nvHref=e.target.value;}});
+function findPortrait(el){
+ if(!el)return null;
+ if(el.classList?.contains("portrait"))return el;
+ return el.closest?.(".portrait") || el.querySelector?.(".portrait") || null;
+}
+
 function setPortraitImage(el, value){
- const portrait=el?.classList?.contains("portrait") ? el : el?.closest?.(".portrait");
+ const portrait=findPortrait(el);
  if(portrait){
   let img=portrait.querySelector("img");
   if(!img){
    img=portrait.ownerDocument.createElement("img");
-   img.style.cssText="width:100%;height:100%;object-fit:cover;display:block;";
    portrait.textContent="";
    portrait.appendChild(img);
   }
+  img.style.cssText="width:100%;height:100%;object-fit:cover;display:block;";
   img.src=value;
   return true;
  }
@@ -178,8 +184,7 @@ $("imageFile").onchange=async e=>{
   say("جاري تجهيز الصورة...");
   const url=await readAsDataURL(file);
   const d=getDoc();
-  const portrait=selected?.classList?.contains("portrait")
-   ? selected : selected?.closest?.(".portrait");
+  const portrait=findPortrait(selected);
   let img=selected?.tagName==="IMG" ? selected : null;
 
   if(portrait){
