@@ -5,6 +5,7 @@ const KEY="sb_publishable_uzoqwxSKfyyFP0wjbEt9Jg_kqM_AsKW";
 const headers={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);
 let data={},selected=null,frameDoc=null,musicAudioDataUrl=null,activeRankGroup=null;
+let dragEnabled=false,rankAudioDataUrl=null,rankAudioTargetId=null,rankDetails={};
 
 document.body.innerHTML=`
 <style>
@@ -19,7 +20,7 @@ iframe{width:100%;height:100%;border:0;background:white}
 label{display:block;margin:12px 0 5px;color:#a9e5ff}
 input,textarea,select{width:100%;padding:10px;background:#07111e;color:white;border:1px solid #365873;border-radius:6px}
 textarea{min-height:75px;resize:vertical}.status{margin-top:9px;color:#a9e5ff;font-size:13px}
-.hint{font-size:12px;color:#9bb3c5;line-height:1.6}
+.hint{font-size:12px;color:#9bb3c5;line-height:1.6}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.section-title{color:#b9eaff;margin:18px 0 8px}.drag-on{background:#8a5a13!important;border-color:#ffd27a!important}.preview.drag-mode iframe{touch-action:none}
 @media(max-width:750px){.layout{grid-template-columns:1fr}.preview{height:58vh}.panel{height:auto;min-height:360px}}
 </style>
 <div class="top">
@@ -59,6 +60,22 @@ textarea{min-height:75px;resize:vertical}.status{margin-top:9px;color:#a9e5ff;fo
 <label>عنوان قسم الموسيقى</label><input id="musicTitle" placeholder="موسيقى نيفوريا">
 <label>اسم المقطع الموسيقي</label><input id="musicTrack" placeholder="اسم المقطع">
 <label>وصف الموسيقى</label><input id="musicDescription" placeholder="وصف المقطع"><label>اختيار ملف الصوت من جهازك</label><input id="audioFile" type="file" accept="audio/*"><p class="hint">يفضل ألا يتجاوز حجم الصوت 4MB.</p>
+<hr style="border-color:#25445d;margin:20px 0">
+<h3 class="section-title">⚜ إعدادات صفحة الرتبة</h3>
+<p class="hint">حدد بطاقة رتبة من المعاينة لتعديل صفحتها الخاصة. الرتب الجديدة تحصل على صفحة تلقائيًا.</p>
+<label style="display:flex;align-items:center;gap:8px"><input id="rankDetailEnabled" type="checkbox" style="width:auto"> تفعيل صفحة التفاصيل لهذه الرتبة</label>
+<label>نواب الرتبة</label><textarea id="rankDeputies" placeholder="اسم كل نائب في سطر"></textarea>
+<label>إنجازات الرتبة</label><textarea id="rankAchievements" placeholder="إنجازات الرتبة، كل إنجاز في سطر"></textarea>
+<label>أدميرالات الرتبة</label><textarea id="rankAdmirals" placeholder="اسم كل أدميرال في سطر"></textarea>
+<label>نقابة الرتبة</label><textarea id="rankGuild" placeholder="اسم النقابة أو تفاصيلها"></textarea>
+<label>صوت صفحة الرتبة</label><input id="rankAudioFile" type="file" accept="audio/*">
+<p class="hint">اختر ملفًا صوتيًا من جهازك (حتى 4MB). سيعمل عند فتح صفحة الرتبة، وقد يتطلب المتصفح تفاعلًا للسماح بالصوت.</p>
+<label>تأثير الخلفية داخل صفحة الرتبة</label>
+<select id="rankEffect"><option value="snow">ثلج ❄</option><option value="rain">مطر 💧</option><option value="sakura">بتلات 🌸</option><option value="stars">نجوم ✨</option><option value="none">بدون تأثير</option></select>
+<label>خلفية الموقع العامة</label>
+<select id="siteEffect"><option value="snow">ثلج ❄</option><option value="rain">مطر 💧</option><option value="sakura">بتلات 🌸</option><option value="stars">نجوم ✨</option><option value="none">بدون تأثير</option></select>
+<div class="tools"><button id="dragToggle" type="button">✋ تحريك العنصر باللمس: متوقف</button></div>
+<p class="hint">فعّل التحريك ثم اسحب العنصر مباشرة داخل المعاينة لتحريكه بمسافات صغيرة. أزرار ↑ و↓ القديمة ما زالت تعمل.</p>
 <div class="tools" style="margin-top:15px">
 <button id="duplicate">تكرار</button><button id="up">↑ للأعلى</button><button id="down">↓ للأسفل</button><button id="delete">حذف العنصر</button>
 </div>
@@ -70,7 +87,7 @@ const status=$("status"),frame=$("preview");
 function say(s){status.textContent=s}
 function getDoc(){return frame.contentDocument}
 function editable(el){
- return el && el.nodeType===1 && !el.closest("#music") &&
+ return el && el.nodeType===1 && !el.closest("#music,#nv-particles,#nv-rank-page") &&
  !["SCRIPT","STYLE","LINK","META"].includes(el.tagName);
 }
 function select(el){
@@ -87,6 +104,18 @@ function select(el){
  $("margin").value=el.style.margin||"";
  $("href").value=el.tagName==="A"?el.getAttribute("href")||"":"";
  $("src").value=el.tagName==="IMG"?el.getAttribute("src")||"":"";
+ const card=el.closest?.(".card");
+ const rankId=card?.dataset.nvRankId;
+ const details=(rankId&&rankDetails[rankId])||{};
+ const defaultEnabled=!!card && !/ملك|نائب الملك|وزير الملك/.test(card.querySelector(".card-content p")?.textContent||"");
+ $("rankDetailEnabled").checked=!!card && (details.enabled===undefined?defaultEnabled:!!details.enabled);
+ $("rankDeputies").value=(details.deputies||[]).join("\\n");
+ $("rankAchievements").value=(details.achievements||[]).join("\\n");
+ $("rankAdmirals").value=(details.admirals||[]).join("\\n");
+ $("rankGuild").value=details.guild||"";
+ $("rankEffect").value=details.effect||"snow";
+ $("rankAudioFile").value="";
+ $("siteEffect").value=data.siteEffect||"snow";
 }
 function toHex(c){
  if(!c||c==="transparent")return "#000000";
@@ -103,8 +132,12 @@ function setMusicText(selector,value){
  const d=getDoc();const el=d?.querySelector(selector);
  if(el)el.textContent=value;
 }
-function bind(){
+async function bind(){
  frameDoc=getDoc();if(!frameDoc)return;
+ try{
+  const rr=await fetch(API,{headers,cache:"no-store"});
+  if(rr.ok){const rows=await rr.json();data=rows?.[0]?.content||{};rankDetails=data.rankDetails||{};$("siteEffect").value=data.siteEffect||"snow";}
+ }catch{}
  loadMusicFields();
  frameDoc.addEventListener("click",e=>{
   if(e.target.closest("#music"))return;
@@ -112,6 +145,24 @@ function bind(){
   select(e.target.closest("a,button,img,h1,h2,h3,h4,p,div,section,article,footer,header")||e.target);
  },true);
  say("المعاينة جاهزة. اضغط على أي عنصر لتعديله.");
+ frameDoc.addEventListener("pointerdown",e=>{
+  if(!dragEnabled||!selected||!selected.contains(e.target)&&selected!==e.target||selected.closest("#music"))return;
+  const el=selected,startX=e.clientX,startY=e.clientY;
+  const oldX=parseFloat(el.dataset.nvX||"0"),oldY=parseFloat(el.dataset.nvY||"0");
+  let moved=false;
+  try{e.target.setPointerCapture(e.pointerId);}catch{}
+  const move=ev=>{
+   const dx=ev.clientX-startX,dy=ev.clientY-startY;
+   if(Math.abs(dx)+Math.abs(dy)>2)moved=true;
+   el.dataset.nvX=String(oldX+dx);el.dataset.nvY=String(oldY+dy);
+   el.style.transform=`translate(${oldX+dx}px, ${oldY+dy}px)`;
+   ev.preventDefault();
+  };
+  const up=()=>{frameDoc.removeEventListener("pointermove",move,true);frameDoc.removeEventListener("pointerup",up,true);if(moved)say("تم تحريك العنصر. اضغط حفظ الموقع لتثبيت الموضع.");};
+  frameDoc.addEventListener("pointermove",move,true);
+  frameDoc.addEventListener("pointerup",up,true);
+  e.preventDefault();
+ },true);
 }
 frame.addEventListener("load",bind);
 function change(fn){if(!selected)return;fn(selected);}
@@ -232,6 +283,51 @@ $("audioFile").onchange=async e=>{
  }
 };
 
+$("rankAudioFile").onchange=async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ if(!file.type.startsWith("audio/"))return say("اختر ملف صوت صالح");
+ if(file.size>4*1024*1024)return say("حجم صوت الرتبة يجب ألا يتجاوز 4MB");
+ try{
+  const card=selected?.closest?.(".card");
+  if(!card)return say("حدد بطاقة رتبة أولاً.");
+  if(!card.dataset.nvRankId)card.dataset.nvRankId="rank-"+Math.random().toString(36).slice(2,11);
+  rankAudioTargetId=card.dataset.nvRankId;
+  rankAudioDataUrl=await readAsDataURL(file);
+  say("تم اختيار صوت الرتبة. احفظ الموقع بعد الانتهاء.");
+ }
+ catch(err){say("تعذر قراءة الصوت: "+err.message);}
+};
+$("dragToggle").onclick=()=>{
+ dragEnabled=!dragEnabled;
+ $("dragToggle").textContent=dragEnabled?"✋ تحريك العنصر باللمس: يعمل":"✋ تحريك العنصر باللمس: متوقف";
+ $("dragToggle").classList.toggle("drag-on",dragEnabled);
+ $("preview").parentElement.classList.toggle("drag-mode",dragEnabled);
+ say(dragEnabled?"اسحب العنصر المحدد داخل المعاينة لتحريكه.":"تم إيقاف التحريك.");
+};
+function lines(id){return $(id).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);}
+function saveSelectedRank(){
+ const card=selected?.closest?.(".card");if(!card)return null;
+ if(!card.dataset.nvRankId)card.dataset.nvRankId="rank-"+Math.random().toString(36).slice(2,11);
+ const id=card.dataset.nvRankId;
+ const old=rankDetails[id]||{};
+ rankDetails[id]={
+  ...old,
+  enabled:$("rankDetailEnabled").checked,
+  deputies:lines("rankDeputies"),
+  achievements:lines("rankAchievements"),
+  admirals:lines("rankAdmirals"),
+  guild:$("rankGuild").value.trim(),
+  effect:$("rankEffect").value
+ };
+ if(rankAudioDataUrl && rankAudioTargetId===id){
+  rankDetails[id].audio=rankAudioDataUrl;rankAudioDataUrl=null;rankAudioTargetId=null;
+ }
+ return id;
+}
+["rankDetailEnabled","rankDeputies","rankAchievements","rankAdmirals","rankGuild","rankEffect"].forEach(id=>{
+ $(id).addEventListener("change",()=>{if(selected?.closest?.(".card"))saveSelectedRank();});
+});
+$("siteEffect").onchange=()=>{data.siteEffect=$("siteEffect").value;};
 $("musicTitle").oninput=e=>setMusicText("#music h2",e.target.value);
 $("musicTrack").oninput=e=>setMusicText("#music .sub",e.target.value);
 $("musicDescription").oninput=e=>setMusicText("#music .music-box > p",e.target.value);
@@ -346,6 +442,8 @@ $("addRank").onclick=()=>{
  if(!list){say("لم يتم العثور على مكان لإضافة الرتبة.");return;}
 
  const card=makeRankCard(d);
+ card.dataset.nvRankId="rank-"+Math.random().toString(36).slice(2,11);
+ rankDetails[card.dataset.nvRankId]={enabled:true,deputies:[],achievements:[],admirals:[],guild:"",effect:"snow"};
  list.appendChild(card);
  select(card);
  say(group
@@ -361,8 +459,9 @@ $("save").onclick=async()=>{
  try{
  say("جاري تجهيز الصفحة...");
  const d=getDoc();if(!d)throw Error("المعاينة لم تكتمل");
+ saveSelectedRank();
  const clone=d.body.cloneNode(true);
- clone.querySelectorAll("script, #music").forEach(x=>x.remove());
+ clone.querySelectorAll("script, #music, #nv-particles, #nv-rank-page").forEach(x=>x.remove());
  clone.querySelectorAll("[style]").forEach(x=>x.style.removeProperty("outline"));
  clone.querySelectorAll("[data-nv-href]").forEach(x=>{const a=d.createElement("a");a.href=x.dataset.nvHref;a.innerHTML=x.innerHTML;x.replaceWith(a);});
  const pageHtml=clone.innerHTML;
@@ -375,7 +474,7 @@ $("save").onclick=async()=>{
   track:d.querySelector("#music .sub")?.textContent||"",
   description:d.querySelector("#music .music-box > p")?.textContent||""
  };
- const next={...data,pageHtml,pageBuilderVersion:1,musicTexts};
+ const next={...data,pageHtml,pageBuilderVersion:2,musicTexts,rankDetails,siteEffect:$("siteEffect").value||"snow"};
  if(musicAudioDataUrl)next.musicAudioDataUrl=musicAudioDataUrl;
  const saved=await fetch(API,{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({content:next,updated_at:new Date().toISOString()})});
  if(!saved.ok)throw Error(await saved.text());
