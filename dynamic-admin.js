@@ -5,7 +5,7 @@ const KEY="sb_publishable_uzoqwxSKfyyFP0wjbEt9Jg_kqM_AsKW";
 const headers={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);
 let data={},selected=null,frameDoc=null,musicAudioDataUrl=null,activeRankGroup=null;
-let dragEnabled=false,rankAudioDataUrl=null,rankAudioTargetId=null,rankDetails={};
+let dragEnabled=false,rankAudioDataUrl=null,rankAudioTargetId=null,rankDetails={},isSaving=false;
 
 document.body.innerHTML=`
 <style>
@@ -20,7 +20,7 @@ iframe{width:100%;height:100%;border:0;background:white}
 label{display:block;margin:12px 0 5px;color:#a9e5ff}
 input,textarea,select{width:100%;padding:10px;background:#07111e;color:white;border:1px solid #365873;border-radius:6px}
 textarea{min-height:75px;resize:vertical}.status{margin-top:9px;color:#a9e5ff;font-size:13px}
-.hint{font-size:12px;color:#9bb3c5;line-height:1.6}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.section-title{color:#b9eaff;margin:18px 0 8px}.drag-on{background:#8a5a13!important;border-color:#ffd27a!important}.preview.drag-mode iframe{touch-action:none}
+.hint{font-size:12px;color:#9bb3c5;line-height:1.6}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.section-title{color:#b9eaff;margin:18px 0 8px}.drag-on{background:#8a5a13!important;border-color:#ffd27a!important}.nv-drag-active,.nv-drag-active *{touch-action:none!important;user-select:none!important;-webkit-user-select:none!important;cursor:grabbing!important}.preview.drag-mode{border-color:#ffd27a}
 @media(max-width:750px){.layout{grid-template-columns:1fr}.preview{height:58vh}.panel{height:auto;min-height:360px}}
 </style>
 <div class="top">
@@ -134,6 +134,12 @@ function setMusicText(selector,value){
 }
 async function bind(){
  frameDoc=getDoc();if(!frameDoc)return;
+ if(!frameDoc.getElementById("nv-editor-drag-style")){
+  const dragStyle=frameDoc.createElement("style");
+  dragStyle.id="nv-editor-drag-style";
+  dragStyle.textContent="html.nv-drag-mode,html.nv-drag-mode *{touch-action:none!important;user-select:none!important;-webkit-user-select:none!important}";
+  frameDoc.head.appendChild(dragStyle);
+ }
  try{
   const rr=await fetch(API,{headers,cache:"no-store"});
   if(rr.ok){const rows=await rr.json();data=rows?.[0]?.content||{};rankDetails=data.rankDetails||{};$("siteEffect").value=data.siteEffect||"snow";}
@@ -146,21 +152,38 @@ async function bind(){
  },true);
  say("المعاينة جاهزة. اضغط على أي عنصر لتعديله.");
  frameDoc.addEventListener("pointerdown",e=>{
-  if(!dragEnabled||!selected||!selected.contains(e.target)&&selected!==e.target||selected.closest("#music"))return;
-  const el=selected,startX=e.clientX,startY=e.clientY;
-  const oldX=parseFloat(el.dataset.nvX||"0"),oldY=parseFloat(el.dataset.nvY||"0");
-  let moved=false;
+  if(!dragEnabled||e.button!==0||!e.isPrimary)return;
+  const hit=e.target.closest("a,button,img,h1,h2,h3,h4,p,span,div,section,article,footer,header")||e.target;
+  if(!editable(hit)||hit.closest("#music"))return;
+  if(selected)selected.style.outline="";
+  select(hit);
+  const el=hit,startX=e.clientX,startY=e.clientY;
+  const oldX=Number(el.dataset.nvX||0),oldY=Number(el.dataset.nvY||0);
+  let moved=false,finished=false;
+  const root=frameDoc.documentElement;
   try{e.target.setPointerCapture(e.pointerId);}catch{}
+  const cleanup=()=>{
+   if(finished)return;finished=true;
+   frameDoc.removeEventListener("pointermove",move,true);
+   frameDoc.removeEventListener("pointerup",up,true);
+   frameDoc.removeEventListener("pointercancel",up,true);
+   if(moved)say("تم تحريك العنصر. اضغط «حفظ الموقع» لتثبيت الموضع.");
+  };
   const move=ev=>{
+   if(ev.pointerId!==e.pointerId)return;
    const dx=ev.clientX-startX,dy=ev.clientY-startY;
-   if(Math.abs(dx)+Math.abs(dy)>2)moved=true;
-   el.dataset.nvX=String(oldX+dx);el.dataset.nvY=String(oldY+dy);
-   el.style.transform=`translate(${oldX+dx}px, ${oldY+dy}px)`;
+   if(Math.abs(dx)+Math.abs(dy)>3)moved=true;
+   if(!moved)return;
+   const x=oldX+dx,y=oldY+dy;
+   el.dataset.nvX=String(Math.round(x*10)/10);
+   el.dataset.nvY=String(Math.round(y*10)/10);
+   el.style.translate=`${x}px ${y}px`;
    ev.preventDefault();
   };
-  const up=()=>{frameDoc.removeEventListener("pointermove",move,true);frameDoc.removeEventListener("pointerup",up,true);if(moved)say("تم تحريك العنصر. اضغط حفظ الموقع لتثبيت الموضع.");};
+  const up=ev=>{if(ev.pointerId===e.pointerId)cleanup();};
   frameDoc.addEventListener("pointermove",move,true);
   frameDoc.addEventListener("pointerup",up,true);
+  frameDoc.addEventListener("pointercancel",up,true);
   e.preventDefault();
  },true);
 }
@@ -299,10 +322,11 @@ $("rankAudioFile").onchange=async e=>{
 };
 $("dragToggle").onclick=()=>{
  dragEnabled=!dragEnabled;
- $("dragToggle").textContent=dragEnabled?"✋ تحريك العنصر باللمس: يعمل":"✋ تحريك العنصر باللمس: متوقف";
+ $("dragToggle").textContent=dragEnabled?"✋ وضع السحب: يعمل — المس واسحب أي عنصر":"✋ تحريك العنصر باللمس: متوقف";
  $("dragToggle").classList.toggle("drag-on",dragEnabled);
  $("preview").parentElement.classList.toggle("drag-mode",dragEnabled);
- say(dragEnabled?"اسحب العنصر المحدد داخل المعاينة لتحريكه.":"تم إيقاف التحريك.");
+ frameDoc?.documentElement.classList.toggle("nv-drag-mode",dragEnabled);
+ say(dragEnabled?"المس العنصر واسحبه مباشرة؛ لا تحتاج لتحديده أولاً.":"تم إيقاف التحريك.");
 };
 function lines(id){return $(id).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);}
 function saveSelectedRank(){
@@ -456,29 +480,33 @@ $("up").onclick=()=>change(el=>{if(el.previousElementSibling&&!el.previousElemen
 $("down").onclick=()=>change(el=>{if(el.nextElementSibling&&!el.nextElementSibling.closest("#music"))el.parentElement.insertBefore(el.nextElementSibling,el);});
 $("reload").onclick=()=>{frame.src="index.html?editorPreview="+Date.now();selected=null;say("جاري تحديث المعاينة...");};
 $("save").onclick=async()=>{
+ if(isSaving)return;
+ isSaving=true;
+ const saveButton=$("save"),oldLabel=saveButton.textContent;
+ saveButton.disabled=true;saveButton.textContent="جاري الحفظ...";
  try{
- say("جاري تجهيز الصفحة...");
- const d=getDoc();if(!d)throw Error("المعاينة لم تكتمل");
- saveSelectedRank();
- const clone=d.body.cloneNode(true);
- clone.querySelectorAll("script, #music, #nv-particles, #nv-rank-page").forEach(x=>x.remove());
- clone.querySelectorAll("[style]").forEach(x=>x.style.removeProperty("outline"));
- clone.querySelectorAll("[data-nv-href]").forEach(x=>{const a=d.createElement("a");a.href=x.dataset.nvHref;a.innerHTML=x.innerHTML;x.replaceWith(a);});
- const pageHtml=clone.innerHTML;
- const r=await fetch(API,{headers});
- if(!r.ok)throw Error(await r.text());
- const rows=await r.json();if(!rows.length)throw Error("لم يتم العثور على سجل الموقع");
- data=rows[0].content||{};
- const musicTexts={
-  title:d.querySelector("#music h2")?.textContent||"",
-  track:d.querySelector("#music .sub")?.textContent||"",
-  description:d.querySelector("#music .music-box > p")?.textContent||""
- };
- const next={...data,pageHtml,pageBuilderVersion:2,musicTexts,rankDetails,siteEffect:$("siteEffect").value||"snow"};
- if(musicAudioDataUrl)next.musicAudioDataUrl=musicAudioDataUrl;
- const saved=await fetch(API,{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({content:next,updated_at:new Date().toISOString()})});
- if(!saved.ok)throw Error(await saved.text());
- say("تم حفظ التصميم ونصوص الموسيقى في Supabase. افتح الموقع الرئيسي أو حدّثه لرؤية التغييرات.");
+  say("جاري تجهيز الصفحة...");
+  const d=getDoc();if(!d)throw Error("المعاينة لم تكتمل");
+  saveSelectedRank();
+  const clone=d.body.cloneNode(true);
+  clone.querySelectorAll("script, #music, #nv-particles, #nv-rank-page").forEach(x=>x.remove());
+  clone.querySelectorAll("[style]").forEach(x=>x.style.removeProperty("outline"));
+  clone.querySelectorAll("[data-nv-href]").forEach(x=>{const a=d.createElement("a");a.href=x.dataset.nvHref;a.innerHTML=x.innerHTML;x.replaceWith(a);});
+  const pageHtml=clone.innerHTML;
+  const musicTexts={
+   title:d.querySelector("#music h2")?.textContent||"",
+   track:d.querySelector("#music .sub")?.textContent||"",
+   description:d.querySelector("#music .music-box > p")?.textContent||""
+  };
+  // Reuse content loaded when the editor opened: no extra GET before each save.
+  const next={...(data||{}),pageHtml,pageBuilderVersion:2,musicTexts,rankDetails,siteEffect:$("siteEffect").value||"snow"};
+  if(musicAudioDataUrl)next.musicAudioDataUrl=musicAudioDataUrl;
+  say("جاري إرسال التعديلات...");
+  const saved=await fetch(API,{method:"PATCH",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify({content:next,updated_at:new Date().toISOString()})});
+  if(!saved.ok)throw Error(await saved.text());
+  data=next;musicAudioDataUrl=null;
+  say("تم الحفظ بنجاح. التعديلات أصبحت على الموقع.");
  }catch(e){say("فشل الحفظ: "+e.message);}
+ finally{isSaving=false;saveButton.disabled=false;saveButton.textContent=oldLabel;}
 };
 })();
