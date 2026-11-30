@@ -169,6 +169,22 @@ async function bind(){
  frameDoc.addEventListener("click",e=>{
   if(e.target.closest("#music"))return;
   if(e.target.closest("#nv-rank-page .nv-back"))return;
+
+  const rankCard=e.target.closest("#ranks .card");
+  if(rankCard){
+   e.preventDefault();
+   e.stopPropagation();
+   select(rankCard);
+   const bridge=frameDoc.defaultView?.NVRankEditor;
+   if(typeof bridge?.open==="function"){
+    bridge.open(rankCard);
+    say("تم فتح صفحة الرتبة. اضغط على عناصرها لتعديلها.");
+   }else{
+    say("تعذر الاتصال بمحرر صفحة الرتبة.");
+   }
+   return;
+  }
+
   e.preventDefault();e.stopPropagation();
   select(e.target.closest("a,button,img,h1,h2,h3,h4,p,div,section,article,footer,header")||e.target);
  },true);
