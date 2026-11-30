@@ -175,13 +175,7 @@ async function bind(){
    e.preventDefault();
    e.stopPropagation();
    select(rankCard);
-   const bridge=frameDoc.defaultView?.NVRankEditor;
-   if(typeof bridge?.open==="function"){
-    bridge.open(rankCard);
-    say("تم فتح صفحة الرتبة. اضغط على عناصرها لتعديلها.");
-   }else{
-    say("تعذر الاتصال بمحرر صفحة الرتبة.");
-   }
+   say("تم تحديد الرتبة. اضغط زر فتح صفحة الرتبة للدخول والتحرير.");
    return;
   }
 
