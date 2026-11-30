@@ -5,7 +5,7 @@ const KEY="sb_publishable_uzoqwxSKfyyFP0wjbEt9Jg_kqM_AsKW";
 const headers={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);
 let data={},selected=null,frameDoc=null,musicAudioDataUrl=null,activeRankGroup=null;
-let dragEnabled=false,rankAudioDataUrl=null,rankAudioTargetId=null,rankDetails={},isSaving=false;
+let dragEnabled=false,rankAudioDataUrl=null,rankAudioTargetId=null,rankDetails={},isSaving=false,activeRankCard=null;
 
 document.body.innerHTML=`
 <style>
@@ -63,6 +63,7 @@ textarea{min-height:75px;resize:vertical}.status{margin-top:9px;color:#a9e5ff;fo
 <hr style="border-color:#25445d;margin:20px 0">
 <h3 class="section-title">⚜ إعدادات صفحة الرتبة</h3>
 <p class="hint">حدد بطاقة رتبة من المعاينة لتعديل صفحتها الخاصة. الرتب الجديدة تحصل على صفحة تلقائيًا.</p>
+<button id="openRankPreview" type="button" class="primary" style="width:100%;margin:8px 0">فتح صفحة الرتبة في المعاينة للتحرير</button>
 <label style="display:flex;align-items:center;gap:8px"><input id="rankDetailEnabled" type="checkbox" style="width:auto"> تفعيل صفحة التفاصيل لهذه الرتبة</label>
 <label>نواب الرتبة</label><textarea id="rankDeputies" placeholder="اسم كل نائب في سطر"></textarea>
 <label>إنجازات الرتبة</label><textarea id="rankAchievements" placeholder="إنجازات الرتبة، كل إنجاز في سطر"></textarea>
@@ -104,13 +105,13 @@ const status=$("status"),frame=$("preview");
 function say(s){status.textContent=s}
 function getDoc(){return frame.contentDocument}
 function editable(el){
- return el && el.nodeType===1 && !el.closest("#music,#nv-particles,#nv-rank-page") &&
+ return el && el.nodeType===1 && !el.closest("#music,#nv-particles") &&
  !["SCRIPT","STYLE","LINK","META"].includes(el.tagName);
 }
 function select(el){
  if(!editable(el))return;
  if(selected)selected.style.outline="";
- selected=el;activeRankGroup=el.closest(".nv-rank-group");selected.style.outline="2px dashed #16a8e8";
+ selected=el;activeRankGroup=el.closest(".nv-rank-group");if(el.closest?.(".card"))activeRankCard=el.closest(".card");selected.style.outline="2px dashed #16a8e8";
  $("chosen").textContent="<"+el.tagName.toLowerCase()+">"+(el.id?" #"+el.id:"")+(el.className&&typeof el.className==="string"?" ."+el.className.split(" ")[0]:"");
  $("txt").value=el.innerText||"";
  $("color").value=toHex(getComputedStyle(el).color);
@@ -122,10 +123,12 @@ function select(el){
  $("href").value=el.tagName==="A"?el.getAttribute("href")||"":"";
  $("src").value=el.tagName==="IMG"?el.getAttribute("src")||"":"";
  const card=el.closest?.(".card");
- const rankId=card?.dataset.nvRankId;
+ if(card)activeRankCard=card;
+ const rankCard=el.closest?.("#nv-rank-page")?activeRankCard:card;
+ const rankId=rankCard?.dataset.nvRankId;
  const details=(rankId&&rankDetails[rankId])||{};
- const defaultEnabled=!!card && !/ملك|نائب الملك|وزير الملك/.test(card.querySelector(".card-content p")?.textContent||"");
- $("rankDetailEnabled").checked=!!card && (details.enabled===undefined?defaultEnabled:!!details.enabled);
+ const defaultEnabled=!!rankCard && !/ملك|نائب الملك|وزير الملك/.test(rankCard.querySelector(".card-content p")?.textContent||"");
+ $("rankDetailEnabled").checked=!!rankCard && (details.enabled===undefined?defaultEnabled:!!details.enabled);
  $("rankDeputies").value=(details.deputies||[]).join("\\n");
  $("rankAchievements").value=(details.achievements||[]).join("\\n");
  $("rankAdmirals").value=(details.admirals||[]).join("\\n");
@@ -165,6 +168,7 @@ async function bind(){
  loadMusicFields();
  frameDoc.addEventListener("click",e=>{
   if(e.target.closest("#music"))return;
+  if(e.target.closest("#nv-rank-page .nv-back"))return;
   e.preventDefault();e.stopPropagation();
   select(e.target.closest("a,button,img,h1,h2,h3,h4,p,div,section,article,footer,header")||e.target);
  },true);
@@ -376,8 +380,24 @@ $("dragToggle").onclick=()=>{
 };
 function lines(id){return $(id).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);}
 
+$("openRankPreview").onclick=()=>{
+ const card=getSelectedRankCard();
+ if(!card)return say("حدد بطاقة رتبة من المعاينة الرئيسية أولاً.");
+ if(!card.dataset.nvRankId)card.dataset.nvRankId="rank-"+Math.random().toString(36).slice(2,11);
+ activeRankCard=card;
+ const editor=frame.contentWindow?.NVRankEditor;
+ if(!editor?.open)return say("صفحة الرتبة لم تجهز بعد. حدّث المعاينة وحاول مجددًا.");
+ editor.open(card);
+ say("صفحة الرتبة مفتوحة. اضغط على أي عنصر داخلها لتحديده وتعديله.");
+};
+
+
+function getSelectedRankCard(){
+ return selected?.closest?.("#nv-rank-page")?activeRankCard:selected?.closest?.(".card");
+}
+
 function currentRankId(){
- const card=selected?.closest?.(".card");
+ const card=getSelectedRankCard();
  if(!card)return null;
  if(!card.dataset.nvRankId)card.dataset.nvRankId="rank-"+Math.random().toString(36).slice(2,11);
  return card.dataset.nvRankId;
@@ -477,11 +497,12 @@ $("addCustomRankItem").onclick=()=>{
   "customRankButtonText","customRankButtonUrl"].forEach(x=>$(x).value="");
  $("customRankImageFile").value="";
  renderRankItems();
- say("تمت إضافة العنصر. اضغط حفظ الموقع لتثبيته.");
+ frame.contentWindow?.NVRankEditor?.refresh?.();
+ say("تمت إضافة العنصر للمعاينة. اضغط حفظ الموقع لتثبيته.");
 };
 
 function saveSelectedRank(){
- const card=selected?.closest?.(".card");if(!card)return null;
+ const card=getSelectedRankCard();if(!card)return null;
  if(!card.dataset.nvRankId)card.dataset.nvRankId="rank-"+Math.random().toString(36).slice(2,11);
  const id=card.dataset.nvRankId;
  const old=rankDetails[id]||{};
@@ -494,6 +515,29 @@ function saveSelectedRank(){
   guild:$("rankGuild").value.trim(),
   effect:$("rankEffect").value
  };
+ const rankOverlay=frameDoc?.querySelector("#nv-rank-page.open");
+ if(rankOverlay&&activeRankCard===card){
+  const readList=type=>[...rankOverlay.querySelectorAll('[data-nv-detail-type="'+type+'"] li')].map(li=>li.textContent.trim()).filter(Boolean);
+  rankDetails[id].deputies=readList("deputies");
+  rankDetails[id].achievements=readList("achievements");
+  rankDetails[id].admirals=readList("admirals");
+  const guild=rankOverlay.querySelector('[data-nv-detail-type="guild"] p');
+  rankDetails[id].guild=guild?.textContent.trim()||"";
+  const oldItems=Array.isArray(old.customItems)?old.customItems:[];
+  rankDetails[id].customItems=[...rankOverlay.querySelectorAll(".nv-custom-card")].map(node=>{
+   const index=Number(node.dataset.nvCustomIndex);
+   const previous=oldItems[index]||{};
+   const button=node.querySelector("a");
+   return {
+    ...previous,
+    title:node.querySelector("h3")?.textContent||"",
+    description:node.querySelector("p")?.textContent||"",
+    image:node.querySelector("img")?.getAttribute("src")||"",
+    buttonText:button?.textContent||"",
+    buttonUrl:button?.getAttribute("href")||""
+   };
+  });
+ }
  if(rankAudioDataUrl && rankAudioTargetId===id){
   rankDetails[id].audio=rankAudioDataUrl;rankAudioDataUrl=null;rankAudioTargetId=null;
  }
@@ -626,10 +670,23 @@ $("addRank").onclick=()=>{
   :"تمت إضافة الرتبة داخل عرش نيفوريا.");
 };
 $("duplicate").onclick=()=>change(el=>{const c=el.cloneNode(true);c.style.outline="";el.after(c);select(c);});
-$("delete").onclick=()=>change(el=>{if(["BODY","HTML"].includes(el.tagName)||el.id==="music")return;const p=el.parentElement;el.remove();selected=null;$("chosen").textContent="تم حذف العنصر";});
+$("delete").onclick=()=>{
+ if(selected?.closest?.(".nv-custom-card")){
+  const id=currentRankId(),item=selected.closest(".nv-custom-card");
+  const index=Number(item.dataset.nvCustomIndex);
+  if(id&&Number.isInteger(index)&&Array.isArray(rankDetails[id]?.customItems)){
+   rankDetails[id].customItems.splice(index,1);
+   selected=null;frame.contentWindow?.NVRankEditor?.refresh?.();
+   $("chosen").textContent="تم حذف العنصر";
+   say("تم حذف العنصر من صفحة الرتبة. احفظ الموقع للتثبيت.");
+   return;
+  }
+ }
+ change(el=>{if(["BODY","HTML"].includes(el.tagName)||el.id==="music")return;el.remove();selected=null;$("chosen").textContent="تم حذف العنصر";});
+};
 $("up").onclick=()=>change(el=>{if(el.previousElementSibling&&!el.previousElementSibling.closest("#music"))el.parentElement.insertBefore(el,el.previousElementSibling);});
 $("down").onclick=()=>change(el=>{if(el.nextElementSibling&&!el.nextElementSibling.closest("#music"))el.parentElement.insertBefore(el.nextElementSibling,el);});
-$("reload").onclick=()=>{frame.src="index.html?editorPreview="+Date.now();selected=null;say("جاري تحديث المعاينة...");};
+$("reload").onclick=()=>{frame.src="index.html?editorPreview="+Date.now();selected=null;activeRankCard=null;say("جاري تحديث المعاينة...");};
 $("save").onclick=async()=>{
  if(isSaving)return;
  isSaving=true;

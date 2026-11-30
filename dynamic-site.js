@@ -89,10 +89,10 @@ fetch(API,{
  rankPage.innerHTML='<button class="nv-back" type="button">← العودة إلى الرتب</button><div class="nv-rank-wrap"></div>';
  document.body.appendChild(rankPage);
  let rankAudio=null;
- function addDetailSection(wrap,title,values){
+ function addDetailSection(wrap,title,values,type){
   const items=Array.isArray(values)?values.filter(Boolean):[];
   if(!items.length)return;
-  const section=document.createElement("section");section.className="nv-detail-section";
+  const section=document.createElement("section");section.className="nv-detail-section";section.dataset.nvDetailType=type||"";
   const h=document.createElement("h2");h.textContent=title;section.appendChild(h);
   const ul=document.createElement("ul");
   items.forEach(value=>{const li=document.createElement("li");li.textContent=value;ul.appendChild(li);});
@@ -101,12 +101,6 @@ fetch(API,{
 
  function addCustomRankItems(wrap,items){
   if(!Array.isArray(items)||!items.length)return;
-  const section=document.createElement("section");
-  section.className="nv-detail-section";
-  const heading=document.createElement("h2");
-  heading.textContent="محتوى إضافي";
-  section.appendChild(heading);
-
   const grid=document.createElement("div");
   grid.className="nv-custom-items";
 
@@ -114,6 +108,7 @@ fetch(API,{
    if(!item||typeof item!=="object")return;
    const card=document.createElement("article");
    card.className="nv-custom-card";
+   card.dataset.nvCustomIndex=String(items.indexOf(item));
 
    if(typeof item.image==="string"&&
       (/^https?:\/\//i.test(item.image)||item.image.startsWith("data:image/"))){
@@ -146,10 +141,7 @@ fetch(API,{
    grid.appendChild(card);
   });
 
-  if(grid.children.length){
-   section.appendChild(grid);
-   wrap.appendChild(section);
-  }
+  if(grid.children.length)wrap.appendChild(grid);
  }
 
  function closeRank(){
@@ -158,21 +150,21 @@ fetch(API,{
   setEffect(content.siteEffect||"snow");
  }
  rankPage.querySelector(".nv-back").addEventListener("click",closeRank);
- function openRank(card,index){
+ function openRank(card,index,forceEditor=false){
   const id=card.dataset.nvRankId||("rank-existing-"+index);
   const desc=card.querySelector(".card-content p")?.textContent||"";
   const defaultEnabled=!/ملك|نائب الملك|وزير الملك/.test(desc);
   const detail=rankDetails[id]||{enabled:defaultEnabled,effect:"snow"};
-  if(!detail.enabled)return;
+  if(!detail.enabled&&!forceEditor)return;
   const wrap=rankPage.querySelector(".nv-rank-wrap");wrap.replaceChildren();
   const name=card.querySelector("h3")?.textContent||"رتبة نيفوريا";
   const role=desc;
   const h=document.createElement("h1");h.textContent=name;wrap.appendChild(h);
   const sub=document.createElement("p");sub.textContent=role;wrap.appendChild(sub);
-  addDetailSection(wrap,"نواب الرتبة",detail.deputies);
-  addDetailSection(wrap,"إنجازات الرتبة",detail.achievements);
-  addDetailSection(wrap,"أدميرالات الرتبة",detail.admirals);
-  if(detail.guild){const sec=document.createElement("section");sec.className="nv-detail-section";const sh=document.createElement("h2");sh.textContent="نقابة الرتبة";const para=document.createElement("p");para.textContent=detail.guild;sec.append(sh,para);wrap.appendChild(sec);}
+  addDetailSection(wrap,"نواب الرتبة",detail.deputies,"deputies");
+  addDetailSection(wrap,"إنجازات الرتبة",detail.achievements,"achievements");
+  addDetailSection(wrap,"أدميرالات الرتبة",detail.admirals,"admirals");
+  if(detail.guild){const sec=document.createElement("section");sec.className="nv-detail-section";sec.dataset.nvDetailType="guild";const sh=document.createElement("h2");sh.textContent="نقابة الرتبة";const para=document.createElement("p");para.textContent=detail.guild;sec.append(sh,para);wrap.appendChild(sec);}
   addCustomRankItems(wrap,detail.customItems);
   if(!wrap.children.length){const empty=document.createElement("p");empty.textContent="لا توجد تفاصيل مضافة لهذه الرتبة بعد.";wrap.appendChild(empty);}
   rankPage.classList.add("open");document.body.classList.add("nv-rank-open");
@@ -189,6 +181,25 @@ fetch(API,{
   });
   if(!card.dataset.nvRankId)card.dataset.nvRankId="rank-existing-"+index;
  });
+
+ // جسر لوحة الإدارة لفتح صفحة الرتبة داخل المعاينة
+ window.NVRankEditor={
+  activeCard:null,
+  open(card){
+   if(!card)return;
+   this.activeCard=card;
+   const cards=[...document.querySelectorAll("#ranks .card")];
+   const index=cards.indexOf(card);
+   openRank(card,index<0?0:index,true);
+  },
+  refresh(){
+   const card=this.activeCard;
+   if(!card)return;
+   const cards=[...document.querySelectorAll("#ranks .card")];
+   const index=cards.indexOf(card);
+   openRank(card,index<0?0:index,true);
+  }
+ };
 
  // تحديث نصوص الموسيقى دون استبدال عنصر الصوت أو تغيير ملفه
  const musicTexts=content.musicTexts||{};
