@@ -68,6 +68,23 @@ textarea{min-height:75px;resize:vertical}.status{margin-top:9px;color:#a9e5ff;fo
 <label>إنجازات الرتبة</label><textarea id="rankAchievements" placeholder="إنجازات الرتبة، كل إنجاز في سطر"></textarea>
 <label>أدميرالات الرتبة</label><textarea id="rankAdmirals" placeholder="اسم كل أدميرال في سطر"></textarea>
 <label>نقابة الرتبة</label><textarea id="rankGuild" placeholder="اسم النقابة أو تفاصيلها"></textarea>
+<div class="section-title">✦ محتوى الرتبة المخصص</div>
+<p class="hint">أضف بطاقات وصور وأزرار تظهر داخل صفحة الرتبة.</p>
+<label>نوع العنصر</label>
+<select id="customRankType">
+<option value="card">بطاقة شخصية</option>
+<option value="image">صورة</option>
+<option value="button">زر</option>
+</select>
+<label>اسم العنصر</label><input id="customRankTitle" placeholder="اسم الشخصية أو العنوان">
+<label>الوصف</label><textarea id="customRankDescription" placeholder="وصف مختصر"></textarea>
+<label>رابط الصورة</label><input id="customRankImage" placeholder="https://...">
+<label>أو ارفع صورة من جهازك</label><input id="customRankImageFile" type="file" accept="image/*">
+<label>نص الزر</label><input id="customRankButtonText" placeholder="عرض التفاصيل">
+<label>رابط الزر</label><input id="customRankButtonUrl" placeholder="https://... أو /page.html">
+<button id="addCustomRankItem" type="button" class="primary" style="width:100%;margin-top:12px">＋ إضافة العنصر للرتبة</button>
+<div id="customRankItems" style="margin-top:12px"></div>
+
 <label>صوت صفحة الرتبة</label><input id="rankAudioFile" type="file" accept="audio/*">
 <p class="hint">اختر ملفًا صوتيًا من جهازك (حتى 4MB). سيعمل عند فتح صفحة الرتبة، وقد يتطلب المتصفح تفاعلًا للسماح بالصوت.</p>
 <label>تأثير الخلفية داخل صفحة الرتبة</label>
@@ -115,6 +132,7 @@ function select(el){
  $("rankGuild").value=details.guild||"";
  $("rankEffect").value=details.effect||"snow";
  $("rankAudioFile").value="";
+ renderRankItems();
  $("siteEffect").value=data.siteEffect||"snow";
 }
 function toHex(c){
@@ -249,6 +267,34 @@ function readAsDataURL(file){
  });
 }
 
+async function uploadToStorage(file,folder){
+ const ext=(file.name.split(".").pop()||"bin")
+  .toLowerCase().replace(/[^a-z0-9]/g,"")||"bin";
+ const token=globalThis.crypto?.randomUUID?.()||
+  (Date.now()+"-"+Math.random().toString(36).slice(2));
+ const path=folder+"/"+token+"."+ext;
+ const encodedPath=path.split("/").map(encodeURIComponent).join("/");
+ const endpoint="https://bkfiiiqqpvjxfwenuvvb.supabase.co/storage/v1/object/nevoria-media/"+encodedPath;
+
+ const response=await fetch(endpoint,{
+  method:"POST",
+  headers:{
+   apikey:KEY,
+   Authorization:"Bearer "+KEY,
+   "Content-Type":file.type||"application/octet-stream",
+   "x-upsert":"false"
+  },
+  body:file
+ });
+
+ if(!response.ok){
+  const error=await response.text();
+  throw new Error("فشل رفع الملف إلى Storage: "+error);
+ }
+
+ return "https://bkfiiiqqpvjxfwenuvvb.supabase.co/storage/v1/object/public/nevoria-media/"+encodedPath;
+}
+
 $("imageFile").onchange=async e=>{
  const file=e.target.files?.[0];
  if(!file)return;
@@ -256,7 +302,7 @@ $("imageFile").onchange=async e=>{
  if(file.size>5*1024*1024)return say("حجم الصورة يجب ألا يتجاوز 5MB");
  try{
   say("جاري تجهيز الصورة...");
-  const url=await readAsDataURL(file);
+  const url=await uploadToStorage(file,"images");
   const d=getDoc();
   const portrait=findPortrait(selected);
   let img=selected?.tagName==="IMG" ? selected : null;
@@ -293,7 +339,7 @@ $("audioFile").onchange=async e=>{
 
  try{
   say("جاري تجهيز الصوت...");
-  musicAudioDataUrl=await readAsDataURL(file);
+  musicAudioDataUrl=await uploadToStorage(file,"audio/music");
 
   const audio=getDoc()?.querySelector("#music audio");
   if(audio){
@@ -315,7 +361,7 @@ $("rankAudioFile").onchange=async e=>{
   if(!card)return say("حدد بطاقة رتبة أولاً.");
   if(!card.dataset.nvRankId)card.dataset.nvRankId="rank-"+Math.random().toString(36).slice(2,11);
   rankAudioTargetId=card.dataset.nvRankId;
-  rankAudioDataUrl=await readAsDataURL(file);
+  rankAudioDataUrl=await uploadToStorage(file,"audio/ranks");
   say("تم اختيار صوت الرتبة. احفظ الموقع بعد الانتهاء.");
  }
  catch(err){say("تعذر قراءة الصوت: "+err.message);}
@@ -329,6 +375,111 @@ $("dragToggle").onclick=()=>{
  say(dragEnabled?"المس العنصر واسحبه مباشرة؛ لا تحتاج لتحديده أولاً.":"تم إيقاف التحريك.");
 };
 function lines(id){return $(id).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);}
+
+function currentRankId(){
+ const card=selected?.closest?.(".card");
+ if(!card)return null;
+ if(!card.dataset.nvRankId)card.dataset.nvRankId="rank-"+Math.random().toString(36).slice(2,11);
+ return card.dataset.nvRankId;
+}
+
+function safeRankUrl(value){
+ const v=String(value||"").trim();
+ return /^https?:\/\//i.test(v)||v.startsWith("/")||v.startsWith("#") ? v : "";
+}
+
+function renderRankItems(){
+ const box=$("customRankItems");
+ if(!box)return;
+ box.replaceChildren();
+ const id=currentRankId();
+ const items=id?(rankDetails[id]?.customItems||[]):[];
+ if(!id){
+  box.textContent="حدد بطاقة رتبة أولاً.";
+  return;
+ }
+ if(!items.length){
+  box.textContent="لا توجد عناصر مخصصة لهذه الرتبة بعد.";
+  return;
+ }
+ items.forEach((item,index)=>{
+  const row=document.createElement("div");
+  row.style.cssText="padding:10px;margin:8px 0;background:#10263a;border:1px solid #365873;border-radius:8px";
+  const title=document.createElement("strong");
+  title.textContent=(index+1)+". "+(item.title||"عنصر بدون اسم");
+  row.appendChild(title);
+  if(item.image){
+   const img=document.createElement("img");
+   img.src=item.image;img.alt=item.title||"";
+   img.style.cssText="display:block;width:100%;max-height:100px;object-fit:contain;margin:8px 0";
+   row.appendChild(img);
+  }
+  const actions=document.createElement("div");
+  actions.className="tools";
+  [["↑",()=>move(-1)],["↓",()=>move(1)],["حذف",()=>remove()]].forEach(([label,fn])=>{
+   const b=document.createElement("button");
+   b.type="button";b.textContent=label;b.onclick=fn;actions.appendChild(b);
+  });
+  function move(delta){
+   const list=rankDetails[id].customItems;
+   const target=index+delta;
+   if(target<0||target>=list.length)return;
+   [list[index],list[target]]=[list[target],list[index]];
+   renderRankItems();
+  }
+  function remove(){
+   rankDetails[id].customItems.splice(index,1);
+   renderRankItems();
+  }
+  row.appendChild(actions);
+  box.appendChild(row);
+ });
+}
+
+$("customRankImageFile").onchange=async()=>{
+ const file=$("customRankImageFile").files?.[0];
+ if(!file)return;
+ if(!file.type.startsWith("image/"))return say("اختر ملف صورة صحيح.");
+ if(file.size>5*1024*1024)return say("حجم الصورة يجب ألا يتجاوز 5MB.");
+ try{
+  say("جاري رفع صورة العنصر...");
+  const url=await uploadToStorage(file,"images/rank-items");
+  $("customRankImage").value=url;
+  say("تم رفع الصورة. أضف العنصر أو احفظ الموقع.");
+ }catch(e){say("فشل رفع الصورة: "+e.message);}
+};
+
+$("addCustomRankItem").onclick=()=>{
+ const id=currentRankId();
+ if(!id)return say("حدد بطاقة رتبة أولاً.");
+ saveSelectedRank();
+
+ const type=$("customRankType").value;
+ const title=$("customRankTitle").value.trim();
+ const description=$("customRankDescription").value.trim();
+ const image=$("customRankImage").value.trim();
+ const buttonText=$("customRankButtonText").value.trim();
+ const buttonUrl=safeRankUrl($("customRankButtonUrl").value);
+
+ if(!title&&!image&&!buttonText)return say("أضف اسمًا أو صورة أو نص زر.");
+ if(image&&!(/^https?:\/\//i.test(image)||image.startsWith("data:image/")))
+  return say("رابط الصورة غير صالح.");
+ if(buttonText&&!buttonUrl)return say("أدخل رابط زر صحيحًا.");
+
+ if(!Array.isArray(rankDetails[id].customItems))
+  rankDetails[id].customItems=[];
+
+ rankDetails[id].customItems.push({
+  type,title,description,image,buttonText,buttonUrl
+ });
+
+ ["customRankTitle","customRankDescription","customRankImage",
+  "customRankButtonText","customRankButtonUrl"].forEach(x=>$(x).value="");
+ $("customRankImageFile").value="";
+ renderRankItems();
+ say("تمت إضافة العنصر. اضغط حفظ الموقع لتثبيته.");
+};
+
 function saveSelectedRank(){
  const card=selected?.closest?.(".card");if(!card)return null;
  if(!card.dataset.nvRankId)card.dataset.nvRankId="rank-"+Math.random().toString(36).slice(2,11);

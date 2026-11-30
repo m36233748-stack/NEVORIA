@@ -56,6 +56,13 @@ fetch(API,{
  #nv-rank-page .nv-detail-section{margin:20px 0;padding:20px;border:1px solid #42627a;border-radius:14px;background:#0d2030cc;text-align:right}
  #nv-rank-page h2{color:#a9e5ff;margin-top:0}
  #nv-rank-page ul{line-height:2}
+ #nv-rank-page .nv-custom-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+ #nv-rank-page .nv-custom-card{padding:15px;border:1px solid #42627a;border-radius:13px;background:#102a40;text-align:center;overflow:hidden}
+ #nv-rank-page .nv-custom-card img{width:100%;max-height:220px;object-fit:cover;border-radius:9px}
+ #nv-rank-page .nv-custom-card h3{color:#c6edff}
+ #nv-rank-page .nv-custom-card p{line-height:1.8}
+ #nv-rank-page .nv-custom-card a{display:inline-block;margin:8px;padding:10px 16px;background:#17618a;color:white;border-radius:8px;text-decoration:none}
+
  body.nv-rank-open{overflow:hidden}
  `;
  document.head.appendChild(effectStyle);
@@ -91,6 +98,60 @@ fetch(API,{
   items.forEach(value=>{const li=document.createElement("li");li.textContent=value;ul.appendChild(li);});
   section.appendChild(ul);wrap.appendChild(section);
  }
+
+ function addCustomRankItems(wrap,items){
+  if(!Array.isArray(items)||!items.length)return;
+  const section=document.createElement("section");
+  section.className="nv-detail-section";
+  const heading=document.createElement("h2");
+  heading.textContent="محتوى إضافي";
+  section.appendChild(heading);
+
+  const grid=document.createElement("div");
+  grid.className="nv-custom-items";
+
+  items.forEach(item=>{
+   if(!item||typeof item!=="object")return;
+   const card=document.createElement("article");
+   card.className="nv-custom-card";
+
+   if(typeof item.image==="string"&&
+      (/^https?:\/\//i.test(item.image)||item.image.startsWith("data:image/"))){
+    const img=document.createElement("img");
+    img.src=item.image;img.alt=item.title||"";
+    card.appendChild(img);
+   }
+
+   if(item.title){
+    const title=document.createElement("h3");
+    title.textContent=item.title;
+    card.appendChild(title);
+   }
+
+   if(item.description){
+    const desc=document.createElement("p");
+    desc.textContent=item.description;
+    card.appendChild(desc);
+   }
+
+   const url=String(item.buttonUrl||"").trim();
+   if(item.buttonText&&
+      (/^https?:\/\//i.test(url)||url.startsWith("/")||url.startsWith("#"))){
+    const link=document.createElement("a");
+    link.href=url;
+    link.textContent=item.buttonText;
+    card.appendChild(link);
+   }
+
+   grid.appendChild(card);
+  });
+
+  if(grid.children.length){
+   section.appendChild(grid);
+   wrap.appendChild(section);
+  }
+ }
+
  function closeRank(){
   rankPage.classList.remove("open");document.body.classList.remove("nv-rank-open");
   if(rankAudio){rankAudio.pause();rankAudio=null;}
@@ -112,10 +173,11 @@ fetch(API,{
   addDetailSection(wrap,"إنجازات الرتبة",detail.achievements);
   addDetailSection(wrap,"أدميرالات الرتبة",detail.admirals);
   if(detail.guild){const sec=document.createElement("section");sec.className="nv-detail-section";const sh=document.createElement("h2");sh.textContent="نقابة الرتبة";const para=document.createElement("p");para.textContent=detail.guild;sec.append(sh,para);wrap.appendChild(sec);}
+  addCustomRankItems(wrap,detail.customItems);
   if(!wrap.children.length){const empty=document.createElement("p");empty.textContent="لا توجد تفاصيل مضافة لهذه الرتبة بعد.";wrap.appendChild(empty);}
   rankPage.classList.add("open");document.body.classList.add("nv-rank-open");
   setEffect(detail.effect||"snow");
-  if(typeof detail.audio==="string"&&detail.audio.startsWith("data:audio/")){
+  if(typeof detail.audio==="string"&&(detail.audio.startsWith("data:audio/")||/^https?:\/\//i.test(detail.audio))){
    rankAudio=new Audio(detail.audio);rankAudio.loop=true;rankAudio.play().catch(()=>{});
   }
  }
@@ -141,7 +203,7 @@ fetch(API,{
   if(track && typeof musicTexts.track==="string")track.textContent=musicTexts.track;
   if(description && typeof musicTexts.description==="string")description.textContent=musicTexts.description;
 
-  if(typeof content.musicAudioDataUrl==="string" && content.musicAudioDataUrl.startsWith("data:audio/")){
+  if(typeof content.musicAudioDataUrl==="string" && (content.musicAudioDataUrl.startsWith("data:audio/")||/^https?:\/\//i.test(content.musicAudioDataUrl))){
    const audio=music.querySelector("audio");
    if(audio){
     audio.src=content.musicAudioDataUrl;
